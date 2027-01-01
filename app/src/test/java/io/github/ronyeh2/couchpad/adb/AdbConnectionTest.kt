@@ -19,6 +19,7 @@ class AdbConnectionTest {
     @Test fun knownKeyLogsInWithoutAsking() { FakeDevice(key).use { d -> connect(d).use { assertFalse(asked); assertNull(d.offeredKey) } } }
     @Test fun newKeyIsOfferedForApproval() { FakeDevice(null).use { d -> connect(d).use { assertTrue(asked); assertEquals(key.publicKey, d.offeredKey) } } }
     @Test fun noApprovalIsReported() { FakeDevice(null, approves = false).use { d -> assertEquals(AdbException.Reason.REFUSED, reason { connect(d, 400) }) } }
+    @Test fun lookingDoesNotAsk() { FakeDevice(null).use { d -> assertEquals(AdbException.Reason.REFUSED, reason { connect(d, 0) }); assertFalse(asked); assertNull(d.offeredKey) } }
     @Test fun closedPortIsReported() {
         Socket().use { held ->   // keeps the port to itself without listening on it
             held.bind(InetSocketAddress("127.0.0.1", 0))

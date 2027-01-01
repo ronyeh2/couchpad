@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">CouchPad</string>
+    <string name="mapping_on">Gamepads are mapped for %1$s</string>
+    <string name="add_game">Add game</string>
+    <string name="set_up">Set up</string>
+    <string name="set_up_first">Needed before you can play</string>
+    <string name="games_hint">Start a game here to play it with gamepads</string>
+    <string name="ready">Ready</string>
+    <string name="no_buttons">No buttons yet</string>
+    <string name="not_installed">Not installed</string>
+    <string name="ready_made">Mapping included</string>
+    <string name="nothing_to_add">Every installed app is already in the list.</string>
+
+    <string name="play">Play</string>
+    <string name="edit_buttons">Edit buttons on a picture</string>
+    <string name="button_list">What each button does</string>
+    <string name="gamepads">Gamepads</string>
+    <string name="remove_game">Remove from CouchPad</string>
+    <string name="remove_question">Remove %1$s and its mapping from CouchPad? The game itself stays installed.</string>
+    <string name="remove">Remove</string>
+    <string name="cancel">Cancel</string>
+    <string name="players">The first gamepad to press a button is player 1, the next is player 2.</string>
+    <string name="switch_hint">In this game, press both sticks in to switch between the pointer and your buttons.</string>
+    <string name="picture_hint">To take a picture for editing, hold Select and press Start in the game.</string>
+    <string name="connecting">Starting…</string>
+    <string name="approve">Choose Allow in the window on the screen.</string>
+    <string name="playing">Gamepads are mapped while the game is open.</string>
+    <string name="failed_off">Network debugging is off. Open Set up to turn it on.</string>
+    <string name="failed_refused">CouchPad isn\'t allowed yet. Open Set up to allow it.</string>
+    <string name="failed_lost">The connection ended. Press Play to try again.</string>
+    <string name="failed_helper">The helper couldn\'t start: %1$s</string>
+
+    <string name="setup_title">Let CouchPad read your gamepads</string>
+    <string name="setup_why">Android only lets its debugging service do this, so CouchPad connects to this TV\'s own network debugging.</string>
+    <string name="setup_checking">Checking…</string>
+    <string name="setup_off">Network debugging is off.\n\nOpen Developer options and turn on Network debugging. If you don\'t see Developer options, open Settings, About, and press OK on Build seven times.</string>
+    <string name="setup_waiting">A window asks whether to allow debugging.\n\nTurn on “Always allow”, then choose Allow. Without “Always allow”, it asks every time.</string>
+    <string name="setup_refused">CouchPad wasn\'t allowed.\n\nPress Try again, then choose Allow in the window that opens.</string>
+    <string name="setup_done">All set. You can play.</string>
+    <string name="setup_risk">While network debugging is on, computers on your network can ask to control this TV. Each one needs your approval on this screen.</string>
+    <string name="developer_options">Developer options</string>
+    <string name="try_again">Try again</string>
+    <string name="done">Done</string>
+
+    <string name="editor_help">%1$s    ·    L1 R1 player    ·    A place or pick    ·    B done</string>
+    <string name="player_n">Player %1$d</string>
+    <string name="player_alone">Player 1, playing alone</string>
+    <string name="editor_for">%1$s, only for %2$s</string>
+    <string name="press_button">Press the gamepad button for this spot</string>
+    <string name="press_wait">Wait to cancel</string>
+    <string name="move">Move</string>
+    <string name="add_button">Add another gamepad button</string>
+    <string name="take_off">Take off the screen</string>
+    <string name="no_picture">No picture yet. Play the game, and when its buttons are on the screen, hold Select and press Start.</string>
+
+    <string name="pads_help">Choose a gamepad to give it its own buttons for this game.</string>
+    <string name="pads_none">No gamepads found. Connect one, then press a button on it.</string>
+    <string name="standard_mapping">Standard buttons</string>
+    <string name="own_mapping">Own buttons</string>
+    <string name="not_connected">%1$s, not connected</string>
+    <string name="pads_loading">Looking for gamepads…</string>
+    <string name="use_standard">Use the standard buttons</string>
+
+    <string name="list_for">%1$s: what each button does</string>
+    <string name="does_nothing">Nothing</string>
+    <string name="does_spot">Presses “%1$s”</string>
+    <string name="does_key">Sends the %1$s key</string>
+    <string name="same_as_standard">%1$s (standard)</string>
+    <string name="as_standard">Same as standard</string>
+</resources>

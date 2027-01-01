@@ -1,0 +1,101 @@
+package io.github.ronyeh2.couchpad.profile
+
+/** The gamepad buttons that can be mapped, named as in profiles. */
+enum class Button(val label: String) {
+    A("A"), B("B"), X("X"), Y("Y"), L1("L1"), R1("R1"), L2("L2"), R2("R2"), L3("Left stick click"), R3("Right stick click"), START("Start"), SELECT("Select"),
+    UP("D-pad up"), DOWN("D-pad down"), LEFT("D-pad left"), RIGHT("D-pad right"), STICK_UP("Stick up"), STICK_DOWN("Stick down"), STICK_LEFT("Stick left"), STICK_RIGHT("Stick right");
+
+    /** The same direction on the other control, if this is a direction. */
+    val twin: Button? get() = when (this) {
+        UP -> STICK_UP; DOWN -> STICK_DOWN; LEFT -> STICK_LEFT; RIGHT -> STICK_RIGHT; STICK_UP -> UP; STICK_DOWN -> DOWN; STICK_LEFT -> LEFT; STICK_RIGHT -> RIGHT; else -> null
+    }
+}
+
+sealed interface Action {
+    data class Spot(val name: String) : Action
+    data class Key(val name: String) : Action
+    data object None : Action
+    companion object { val KEYS = listOf("SPACE", "ENTER", "ESC", "BACK", "TAB") }
+}
+
+/** An on-screen button for one player, on a 1920 x 1080 screen. [solo]: where it is when one person plays alone. */
+data class Spot(val player: Int, val name: String, val x: Int, val y: Int, val solo: Boolean = false)
+data class PadMapping(val id: String, val name: String, val actions: Map<Button, Action>)
+
+/** One game's mapping. [rules] are instructions that only the helper reads; they are kept as they are. */
+data class Profile(val app: String, val rules: List<String>, val spots: List<Spot>, val standard: Map<Button, Action>, val pads: List<PadMapping>) {
+    /** The gamepad buttons that press an on-screen button. */
+    fun buttonsFor(spot: String, padId: String? = null) = Button.entries.filter { action(it, padId) == Action.Spot(spot) }
+    val hasSolo get() = rules.any { it.startsWith("solo-when-blue") }
+
+    fun action(button: Button, padId: String? = null): Action? = pads.find { it.id == padId }?.actions?.get(button) ?: standard[button]
+
+    /** Gives a button another action. Null removes it, so that a gamepad falls back to the standard. */
+    fun bind(button: Button, action: Action?, padId: String? = null, padName: String = ""): Profile {
+        fun Map<Button, Action>.with() = if (action == null) this - button else this + (button to action)
+        if (padId == null) return copy(standard = standard.with())
+        val old = pads.find { it.id == padId } ?: PadMapping(padId, padName, emptyMap()); val new = old.copy(actions = old.actions.with())
+        return copy(pads = pads.filter { it.id != padId } + listOf(new).filter { it.actions.isNotEmpty() })
+    }
+
+    /** Puts a button on the screen. A direction is put on both the D-pad and the stick, unless the other one already does something else. */
+    fun place(player: Int, button: Button, x: Int, y: Int, solo: Boolean = false, padId: String? = null, padName: String = ""): Profile {
+        val known = action(button, padId) as? Action.Spot; val name = known?.name ?: freeName(button); val spot = Spot(player, name, x, y, solo)
+        var p = copy(spots = spots.filterNot { it.player == player && it.name == name && it.solo == solo } + spot)
+        if (known == null) { p = p.bind(button, Action.Spot(name), padId, padName); button.twin?.let { if (action(it, padId) == null) p = p.bind(it, Action.Spot(name), padId, padName) } }
+        return p
+    }
+    private fun freeName(button: Button): String {
+        val base = (if (button.name.startsWith("STICK_")) button.twin!! else button).name.lowercase(); val used = spots.map { it.name }
+        return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base$it" }.first { it !in used }
+    }
+
+    fun move(spot: Spot, x: Int, y: Int) = copy(spots = spots.map { if (it == spot) it.copy(x = x, y = y) else it })
+
+    /** Takes a button off the screen. Once no player has it, the gamepad buttons for it are free again. */
+    fun remove(spot: Spot): Profile {
+        val left = spots - spot; if (left.any { it.name == spot.name }) return copy(spots = left)
+        fun Map<Button, Action>.without() = filterValues { it != Action.Spot(spot.name) }
+        return copy(spots = left, standard = standard.without(), pads = pads.map { it.copy(actions = it.actions.without()) }.filter { it.actions.isNotEmpty() })
+    }
+
+    fun text(): String = buildString {
+        appendLine("app $app"); rules.forEach { appendLine(it) }
+        spots.forEach { appendLine("spot ${it.player} ${it.name} ${it.x} ${it.y}${if (it.solo) " solo" else ""}") }
+        fun binds(m: Map<Button, Action>) = m.toSortedMap().forEach { (b, a) -> appendLine("bind $b " + when (a) { is Action.Spot -> "spot ${a.name}"; is Action.Key -> "key ${a.name}"; Action.None -> "none" }) }
+        binds(standard); pads.forEach { appendLine("pad ${it.id} \"${it.name.replace('"', '\'')}\""); binds(it.actions) }
+    }
+
+    companion object {
+        fun empty(app: String) = Profile(app, emptyList(), emptyList(), emptyMap(), emptyList())
+        private val RULES = setOf("log-tag", "pointer-speed", "back", "solo-when-blue", "play-when", "menu-when", "look-when", "menu-when-color")
+
+        /** Throws IllegalArgumentException when the text isn't a profile. */
+        fun parse(text: String): Profile {
+            var app = ""; val rules = mutableListOf<String>(); val spots = mutableListOf<Spot>(); val standard = mutableMapOf<Button, Action>(); val pads = mutableListOf<Pair<List<String>, MutableMap<Button, Action>>>()
+            text.lines().forEachIndexed { i, line ->
+                runCatching {
+                    val w = words(line); if (w.isEmpty()) return@forEachIndexed
+                    when (w[0]) {
+                        "app" -> { require(w.size == 2 && w[1].all { it.isLetterOrDigit() || it in "._" }); app = w[1] }
+                        "spot" -> { require(w.size == 5 || w.size == 6 && w[5] == "solo"); spots += Spot(w[1].toInt().also { require(it in 1..4) }, w[2], w[3].toInt(), w[4].toInt(), w.size == 6) }
+                        "pad" -> { require(w.size >= 2); pads += listOf(w[1], w.drop(2).joinToString(" ")) to mutableMapOf() }
+                        "bind" -> (pads.lastOrNull()?.second ?: standard)[Button.valueOf(w[1])] = when (w[2]) {
+                            "none" -> Action.None.also { require(w.size == 3) }; "spot" -> Action.Spot(w[3]); "key" -> Action.Key(w[3].also { require(it in Action.KEYS) }); else -> throw IllegalArgumentException()
+                        }
+                        in RULES -> rules += line.trim()
+                        else -> throw IllegalArgumentException()
+                    }
+                }.onFailure { throw IllegalArgumentException("line ${i + 1} not understood: $line", it) }
+            }
+            require(app.isNotEmpty()) { "no app line" }
+            return Profile(app, rules, spots, standard, pads.map { PadMapping(it.first[0], it.first[1], it.second) })
+        }
+        private val WORD = Regex("\\s*(?:\"([^\"]*)\"|([^\\s\"#]\\S*)|(#.*))")
+        private fun words(line: String): List<String> {
+            val out = mutableListOf<String>(); var at = 0
+            while (line.substring(at).isNotBlank()) { val m = WORD.matchAt(line, at); requireNotNull(m); at = m.range.last + 1; if (m.groups[3] != null) break; out += (m.groups[1] ?: m.groups[2])!!.value }
+            return out
+        }
+    }
+}

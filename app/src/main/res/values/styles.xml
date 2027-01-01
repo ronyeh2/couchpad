@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#12202F</color>
+    <color name="panel">#1D3044</color>
+    <color name="cream">#F0EADC</color>
+    <color name="quiet">#9FB0C0</color>
+    <color name="orange">#FF7A3D</color>
+    <style name="CouchPad" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">@color/orange</item>
+        <item name="android:textColorPrimary">@color/cream</item>
+        <item name="android:alertDialogTheme">@style/CouchPad.Dialog</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+    <style name="CouchPad.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/orange</item>
+        <item name="android:colorBackgroundFloating">@color/panel</item>
+    </style>
+</resources>

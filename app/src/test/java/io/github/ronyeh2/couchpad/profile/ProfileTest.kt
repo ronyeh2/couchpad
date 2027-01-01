@@ -1,0 +1,71 @@
+package io.github.ronyeh2.couchpad.profile
+
+import io.github.ronyeh2.couchpad.profile.Button.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class ProfileTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val preset = File("src/main/assets/presets/com.dodreams.driveahead.conf").readText()
+    private val game = "com.dodreams.driveahead"
+
+    @Test fun roundTripKeepsEverything() {
+        val p = Profile.parse(preset); val again = Profile.parse(p.text())
+        assertEquals(p, again); assertEquals(game, p.app)
+        assertTrue(p.text().contains("menu-when \"QuitGamePopup\" 1389 276 back-clicks")); assertTrue(p.text().contains("solo-when-blue 1715 925"))
+        assertEquals(Action.Spot("left"), p.action(L2)); assertEquals(Action.Key("ESC"), p.action(B)); assertNull(p.action(SELECT))
+    }
+    @Test fun placingAButtonForOnePlayerKeepsTheOther() {
+        val p = Profile.empty("a.b").place(1, X, 100, 200).place(2, X, 300, 400)
+        assertEquals(listOf(Spot(1, "x", 100, 200), Spot(2, "x", 300, 400)), p.spots); assertEquals(Action.Spot("x"), p.action(X))
+        assertEquals(listOf(Spot(1, "x", 1, 2), Spot(2, "x", 300, 400)), p.place(1, X, 1, 2).spots.sortedBy { it.player })
+    }
+    @Test fun directionsAlsoUseTheStick() {
+        val p = Profile.empty("a.b").place(1, LEFT, 1, 1)
+        assertEquals(Action.Spot("left"), p.action(STICK_LEFT)); assertEquals(Action.Spot("left"), p.action(LEFT))
+        assertEquals(Action.Spot("left"), Profile.empty("a.b").place(1, STICK_LEFT, 1, 1).action(LEFT))
+        assertEquals(Action.Key("ESC"), Profile.empty("a.b").bind(STICK_LEFT, Action.Key("ESC")).place(1, LEFT, 1, 1).action(STICK_LEFT))
+    }
+    @Test fun aNewPlaceForAKeyButtonBecomesASpot() {
+        val p = Profile.parse(preset).place(1, A, 5, 5); assertEquals(Action.Spot("a"), p.action(A)); assertTrue(Spot(1, "a", 5, 5) in p.spots)
+    }
+    @Test fun aloneLayoutIsSeparate() {
+        val p = Profile.parse(preset).place(1, LEFT, 7, 8, solo = true)
+        assertTrue(Spot(1, "left", 7, 8, true) in p.spots); assertTrue(Spot(1, "left", 212, 965) in p.spots)
+    }
+    @Test fun movingKeepsTheButtons() { val p = Profile.parse(preset); val q = p.move(p.spots[0], 9, 9); assertEquals(Spot(1, "left", 9, 9), q.spots[0]); assertEquals(listOf(L1, L2, LEFT, STICK_LEFT), q.buttonsFor("left")) }
+    @Test fun removingTheLastPlaceFreesItsButtons() {
+        val p = Profile.empty("a.b").place(1, LEFT, 1, 1).place(2, LEFT, 2, 2); val one = p.remove(p.spots[0])
+        assertEquals(Action.Spot("left"), one.action(LEFT)); val none = one.remove(one.spots[0]); assertNull(none.action(LEFT)); assertNull(none.action(STICK_LEFT)); assertTrue(none.spots.isEmpty())
+    }
+    @Test fun aGamepadCanDifferAndGoBack() {
+        val p = Profile.parse(preset).bind(A, Action.Spot("nitro"), "045e:028e:x", "Xbox pad").bind(LEFT, Action.None, "045e:028e:x", "Xbox pad")
+        assertEquals(Action.Spot("nitro"), p.action(A, "045e:028e:x")); assertEquals(Action.None, p.action(LEFT, "045e:028e:x")); assertEquals(Action.Spot("right"), p.action(RIGHT, "045e:028e:x")); assertEquals(Action.Key("SPACE"), p.action(A))
+        assertEquals(p, Profile.parse(p.text())); assertEquals("Xbox pad", p.pads.single().name)
+        val back = p.bind(A, null, "045e:028e:x").bind(LEFT, null, "045e:028e:x"); assertEquals(Action.Key("SPACE"), back.action(A, "045e:028e:x")); assertTrue(back.pads.isEmpty())
+    }
+    @Test fun placingForOneGamepadLeavesTheStandard() {
+        val p = Profile.parse(preset).place(1, A, 9, 9, padId = "p", padName = "Pad"); assertEquals(Action.Key("SPACE"), p.action(A)); assertEquals(Action.Spot("a"), p.action(A, "p"))
+    }
+    /** check.sh gives this file to the helper's own parser. */
+    @Test fun writesAProfileForTheHelper() {
+        val p = Profile.parse(preset).place(2, Y, 10, 20).bind(A, Action.Key("ENTER"), "045e:028e:aa:bb", "Pad \"one\" # 1").bind(X, Action.None, "045e:028e:aa:bb").place(1, STICK_UP, 3, 4)
+        File("build/profiles").apply { mkdirs() }.resolve("written.conf").writeText(p.text()); assertEquals("Pad 'one' # 1", Profile.parse(p.text()).pads.single().name)
+    }
+    @Test fun badTextIsRefused() {
+        for (t in listOf("", "spot 1 a 1 1", "app x\njump", "app x\nspot 1 a 1", "app x\nbind Q none", "app x\nbind A key Q", "app x\nmenu-when \"open")) assertThrows(t, IllegalArgumentException::class.java) { Profile.parse(t) }
+    }
+
+    private fun store() = Profiles(folder.root) { if (it == game) preset else null }
+    @Test fun savedProfilesComeBack() {
+        store().save(Profile.empty("a.b").place(1, X, 1, 2)); assertEquals(listOf("a.b"), store().all()); assertEquals(1, store().get("a.b").spots.size); store().remove("a.b"); assertTrue(store().all().isEmpty())
+    }
+    @Test fun aNewGameStartsFromItsPreset() { assertEquals(Profile.parse(preset), store().get(game)); assertEquals(Profile.empty("c.d"), store().get("c.d")) }
+    @Test fun aDamagedFileFallsBack() {
+        store().save(Profile.parse(preset)); store().save(Profile.empty("a.b")); File(folder.root, "$game.conf").writeText("app \u0000\u0001"); File(folder.root, "a.b.conf").writeText("")
+        assertEquals(Profile.parse(preset), store().get(game)); assertEquals(Profile.empty("a.b"), store().get("a.b"))
+    }
+}

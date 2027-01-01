@@ -93,7 +93,7 @@ class AdbConnection private constructor(private val socket: Socket, private val 
         private const val OPEN_SECONDS = 10L
         private const val REPLY_MS = 3000
 
-        /** Logs in. [onApproval] is called when the person has to approve this app on the screen, for which they get [timeoutMs]. */
+        /** Logs in. [onApproval] is called when the person has to approve this app on the screen, for which they get [timeoutMs]. With 0 nobody is asked. */
         fun connect(host: String, port: Int, key: AdbKey, timeoutMs: Int, onApproval: () -> Unit): AdbConnection {
             val socket = Socket()
             try {
@@ -106,7 +106,7 @@ class AdbConnection private constructor(private val socket: Socket, private val 
                     if (m.command != AdbMessage.AUTH || m.arg0 != 1) throw IOException("unexpected reply")
                     when (tries++) {
                         0 -> AdbMessage(AdbMessage.AUTH, 2, 0, key.sign(m.data)).write(out)
-                        1 -> { onApproval(); socket.soTimeout = timeoutMs; AdbMessage(AdbMessage.AUTH, 3, 0, (key.publicKey + "\u0000").toByteArray()).write(out) }
+                        1 -> { if (timeoutMs == 0) throw AdbException(AdbException.Reason.REFUSED); onApproval(); socket.soTimeout = timeoutMs; AdbMessage(AdbMessage.AUTH, 3, 0, (key.publicKey + "\u0000").toByteArray()).write(out) }
                         else -> throw AdbException(AdbException.Reason.REFUSED)
                     }
                 }
