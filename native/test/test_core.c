@@ -1,0 +1,82 @@
+#include <stdio.h>
+#include <string.h>
+#include "../keys.h"
+#include "../mapper.h"
+
+static int failed, checks;
+#define CHECK(c) do { checks++; if (!(c)) { failed++; printf("FAIL %s:%d %s\n", __func__, __LINE__, #c); } } while (0)
+
+static struct { int down, x, y; } F[MAX_FINGERS];
+static int keys[16], nkeys;
+static void finger(void *c, int f, int d, int x, int y) { (void)c; F[f].down = d; if (d) { F[f].x = x; F[f].y = y; } }
+static void key(void *c, int k) { (void)c; keys[nkeys++ & 15] = k; }
+static int touching(int x, int y) { for (int i = 0; i < MAX_FINGERS; i++) if (F[i].down && F[i].x == x && F[i].y == y) return 1; return 0; }
+static int count(void) { int n = 0; for (int i = 0; i < MAX_FINGERS; i++) n += F[i].down; return n; }
+
+static Profile P; static Mapper M; static char err[200];
+static const char *BASE =
+  "app a.b\nspot 1 left 10 1\nspot 1 right 20 1\nspot 2 left 30 1\nspot 2 right 40 1\nspot 1 right 99 9 solo\nspot 1 hit 50 5\n"
+  "bind LEFT spot left\nbind STICK_LEFT spot left\nbind RIGHT spot right\nbind A key SPACE\nbind Y spot hit\n"
+  "pad 045e:028e:x1 Xbox pad\nbind A spot hit\nbind LEFT none\n";
+static void start(const char *text) {
+  memset(F, 0, sizeof F); nkeys = 0; int ok = profile_parse(&P, text, err, sizeof err); CHECK(ok); if (!ok) printf("  %s\n", err);
+  mapper_init(&M, &P, (Sink){0, finger, key}); mapper_attach(&M, 0, "one"); mapper_attach(&M, 1, "two");
+}
+
+static void parses_everything(void) {
+  start("# comment\napp com.x.y\nlog-tag Unity\npointer-speed 700\nback ESC\nspot 1 left 5 6 # note\nbind L1 spot left\nbind B none\nsolo-when-blue 7 8\n"
+        "play-when \"a b: C\"\nmenu-when \"Quit # 1\" 1389 276 back-clicks\nlook-when \"over!\"\nmenu-when-color 1 2 3 4 5 6 7\nmenu-when-color 1 2 3 4 5\n");
+  CHECK(!strcmp(P.app, "com.x.y")); CHECK(!strcmp(P.tag, "Unity")); CHECK(P.speed == 700); CHECK(P.back == KEY_ESC);
+  CHECK(P.spots == 1 && P.spot[0].player == 0 && P.spot[0].x == 5 && P.spot[0].y == 6 && !P.spot[0].solo);
+  CHECK(P.act[IN_L1].type == ACT_SPOT); CHECK(P.act[IN_B].type == ACT_NONE); CHECK(P.act[IN_X].type == ACT_UNSET); CHECK(P.solo_x == 7 && P.solo_y == 8);
+  CHECK(P.logs == 3); CHECK(P.log[0].type == RULE_PLAY && P.log[0].x == -1); CHECK(!strcmp(P.log[1].text, "Quit # 1") && P.log[1].x == 1389 && P.log[1].back_clicks); CHECK(P.log[2].type == RULE_LOOK);
+  CHECK(P.colors == 2 && P.color[0].px == 6 && P.color[1].px == -1);
+}
+static void reports_bad_lines(void) {
+  const char *bad[] = {"app x\nspot 1 left\n", "app x\nspot 9 left 1 1\n", "app x\nbind NOPE spot a\n", "app x\nbind A key NOPE\n", "app x\njump\n", "app x\nspot 1 waytoolongspotname 1 1\n"};
+  for (unsigned i = 0; i < sizeof bad / sizeof *bad; i++) { CHECK(!profile_parse(&P, bad[i], err, sizeof err)); CHECK(strstr(err, "line 2")); }
+  CHECK(!profile_parse(&P, "spot 1 left 1 1\n", err, sizeof err)); CHECK(strstr(err, "app"));
+}
+static void first_pad_is_player_one(void) {
+  start(BASE); mapper_input(&M, 1, IN_RIGHT, 1); mapper_input(&M, 0, IN_RIGHT, 1);
+  CHECK(mapper_player(&M, 1) == 0); CHECK(mapper_player(&M, 0) == 1); CHECK(touching(20, 1)); CHECK(touching(40, 1)); CHECK(count() == 2);
+  mapper_input(&M, 1, IN_RIGHT, 0); CHECK(!touching(20, 1)); CHECK(touching(40, 1));
+}
+static void two_inputs_share_a_spot(void) {
+  start(BASE); mapper_input(&M, 0, IN_LEFT, 1); mapper_input(&M, 0, IN_STICK_LEFT, 1); CHECK(count() == 1);
+  mapper_input(&M, 0, IN_LEFT, 0); CHECK(touching(10, 1)); mapper_input(&M, 0, IN_STICK_LEFT, 0); CHECK(count() == 0);
+}
+static void latest_direction_wins(void) {
+  start(BASE); mapper_input(&M, 0, IN_LEFT, 1); mapper_input(&M, 0, IN_RIGHT, 1); CHECK(touching(20, 1) && count() == 1);
+  mapper_input(&M, 0, IN_RIGHT, 0); CHECK(touching(10, 1) && count() == 1); mapper_input(&M, 0, IN_LEFT, 0); CHECK(count() == 0);
+}
+static void keys_are_sent_once(void) { start(BASE); mapper_input(&M, 0, IN_A, 1); mapper_input(&M, 0, IN_A, 1); mapper_input(&M, 0, IN_A, 0); CHECK(nkeys == 1 && keys[0] == KEY_SPACE); }
+static void pad_overrides_the_standard(void) {
+  start(BASE); mapper_attach(&M, 0, "045e:028e:x1"); mapper_input(&M, 0, IN_A, 1); CHECK(touching(50, 5)); CHECK(nkeys == 0);
+  mapper_input(&M, 0, IN_LEFT, 1); CHECK(count() == 1); mapper_input(&M, 0, IN_RIGHT, 1); CHECK(touching(20, 1));   // LEFT is off, RIGHT falls back
+  mapper_input(&M, 1, IN_A, 1); CHECK(nkeys == 1);
+}
+static void unplugging_lifts_and_frees(void) {
+  start(BASE); mapper_input(&M, 0, IN_LEFT, 1); mapper_input(&M, 1, IN_LEFT, 1); CHECK(count() == 2); mapper_detach(&M, 0); CHECK(count() == 1 && touching(30, 1));
+  mapper_attach(&M, 2, "three"); mapper_input(&M, 2, IN_LEFT, 1); CHECK(mapper_player(&M, 2) == 0); CHECK(touching(10, 1));
+}
+static void solo_layout(void) {
+  start(BASE); mapper_solo(&M, 1); mapper_input(&M, 0, IN_RIGHT, 1); CHECK(touching(99, 9) && count() == 1); mapper_solo(&M, 0); CHECK(count() == 0 || touching(20, 1));
+  mapper_input(&M, 0, IN_RIGHT, 0); CHECK(count() == 0); mapper_solo(&M, 1); mapper_input(&M, 0, IN_LEFT, 1); CHECK(touching(10, 1));
+}
+static void never_too_many_fingers(void) {
+  char t[2000] = "app x\n"; for (int i = 0; i < 12; i++) { char l[80]; snprintf(l, sizeof l, "spot 1 s%d %d 7\nbind %s spot s%d\n", i, i, profile_input_name(i), i); strcat(t, l); }
+  start(t); for (int i = 0; i < 12; i++) mapper_input(&M, 0, i, 1); CHECK(count() == MAX_FINGERS); mapper_release(&M, 0); CHECK(count() == 0);
+  for (int i = 8; i < 12; i++) mapper_input(&M, 0, i, 1); CHECK(count() == 4);
+}
+static void missing_spots_are_ignored(void) { start("app x\nbind A spot ghost\nbind LEFT spot left\nspot 1 left 1 1\n"); mapper_input(&M, 0, IN_A, 1); CHECK(count() == 0); mapper_input(&M, 1, IN_LEFT, 1); CHECK(count() == 0); }
+
+int main(int c, char **v) {
+  parses_everything(); reports_bad_lines(); first_pad_is_player_one(); two_inputs_share_a_spot(); latest_direction_wins(); keys_are_sent_once(); pad_overrides_the_standard();
+  unplugging_lifts_and_frees(); solo_layout(); never_too_many_fingers(); missing_spots_are_ignored();
+  for (int i = 1; i < c; i++) {   // the presets that ship with the app
+    static char b[20000]; FILE *f = fopen(v[i], "r"); size_t n = f ? fread(b, 1, sizeof b - 1, f) : 0; b[n] = 0; if (f) fclose(f);
+    int ok = n && profile_parse(&P, b, err, sizeof err); CHECK(ok); if (!ok) printf("  %s: %s\n", v[i], err);
+  }
+  printf("%d checks, %d failed\n", checks, failed); return failed != 0;
+}
