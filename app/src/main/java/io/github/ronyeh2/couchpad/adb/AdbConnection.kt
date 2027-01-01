@@ -93,12 +93,12 @@ class AdbConnection private constructor(private val socket: Socket, private val 
         private const val OPEN_SECONDS = 10L
         private const val REPLY_MS = 3000
 
-        /** Logs in. [onApproval] is called when the person has to approve this app on the screen, for which they get [timeoutMs]. With 0 nobody is asked. */
-        fun connect(host: String, port: Int, key: AdbKey, timeoutMs: Int, onApproval: () -> Unit): AdbConnection {
-            val socket = Socket()
+        /** Logs in. [onApproval] is called when the person has to approve this app on the screen, for which they get [timeoutMs]. With 0 nobody is asked. Closing what [onStart] receives gives up. */
+        fun connect(host: String, port: Int, key: AdbKey, timeoutMs: Int, onStart: (Closeable) -> Unit = {}, onApproval: () -> Unit): AdbConnection {
+            val socket = Socket(); onStart(socket); var tries = 0
             try {
                 try { socket.connect(InetSocketAddress(host, port), REPLY_MS) } catch (e: IOException) { throw AdbException(AdbException.Reason.OFF, e) }
-                socket.tcpNoDelay = true; socket.soTimeout = REPLY_MS; val input = socket.getInputStream(); val out = socket.getOutputStream(); var tries = 0
+                socket.tcpNoDelay = true; socket.soTimeout = REPLY_MS; val input = socket.getInputStream(); val out = socket.getOutputStream()
                 AdbMessage(AdbMessage.CNXN, 0x01000000, 1 shl 18, "host::couchpad\u0000".toByteArray()).write(out)
                 while (true) {
                     val m = AdbMessage.read(input)
@@ -112,7 +112,7 @@ class AdbConnection private constructor(private val socket: Socket, private val 
                 }
             } catch (e: Exception) {
                 runCatching { socket.close() }
-                throw when (e) { is AdbException -> e; is SocketTimeoutException -> AdbException(AdbException.Reason.REFUSED, e); else -> AdbException(AdbException.Reason.LOST, e) }
+                throw when (e) { is AdbException -> e; is SocketTimeoutException -> AdbException(AdbException.Reason.REFUSED, e); else -> if (tries > 1) AdbException(AdbException.Reason.REFUSED, e) else AdbException(AdbException.Reason.LOST, e) }
             }
         }
     }

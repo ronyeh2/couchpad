@@ -31,11 +31,12 @@ class MainActivity : Activity() {
         thread {
             // Looks without asking: a first approval belongs on the setup screen, which explains it.
             val missing = try { Device.connect(this, askMs = 0); false } catch (_: AdbException) { true }
-            runOnUiThread { if (!isDestroyed && missing != needsSetup) { needsSetup = missing; show() } }
+            runOnUiThread { if (!isDestroyed && missing != needsSetup) { needsSetup = missing; focused = null; show() } }
         }
     }
 
     private fun show() {
+        if (needsSetup && focused == null) focused = "setup"
         val page = page(getString(R.string.app_name), getString(R.string.games_hint), 864); val grid = GridLayout(this).apply { columnCount = 4 }; page.addView(grid)
         if (needsSetup) tile(grid, "setup", getString(R.string.set_up), getString(R.string.set_up_first)) { startActivity(Intent(this, SetupActivity::class.java)) }
         for (id in Games.profiles(this).all()) {
@@ -49,9 +50,9 @@ class MainActivity : Activity() {
 
     private fun tile(grid: GridLayout, id: String, title: String, detail: String, picture: android.graphics.drawable.Drawable? = null, open: () -> Unit) {
         grid.addView(LinearLayout(this).apply {
-            tag = id; orientation = LinearLayout.VERTICAL; background = panel(); isFocusable = true; isClickable = true; setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { open() }
+            tag = id; orientation = LinearLayout.VERTICAL; background = panel(); alwaysFocusable(); setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { open() }
             onFocusChangeListener = View.OnFocusChangeListener { _, has -> if (has) focused = id }
-            addView(if (picture != null) ImageView(context).apply { setImageDrawable(picture); scaleType = ImageView.ScaleType.FIT_CENTER } else label("+", 40f, R.color.quiet).apply { gravity = Gravity.CENTER; visibility = if (id == "add") View.VISIBLE else View.INVISIBLE }, LinearLayout.LayoutParams(MATCH_PARENT, dp(84)))
+            addView(if (picture != null) ImageView(context).apply { setImageDrawable(picture); scaleType = ImageView.ScaleType.FIT_CENTER } else if (id == "add") label("+", 40f, R.color.quiet).apply { gravity = Gravity.CENTER } else ImageView(context).apply { setImageResource(if (id == "setup") R.drawable.ic_pad else 0); setColorFilter(getColor(R.color.quiet)); setPadding(0, dp(18), 0, dp(18)) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(84)))
             addView(label(title, 16f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }); addView(label(detail, 13f, R.color.quiet).apply { maxLines = 1 })
         }, GridLayout.LayoutParams().apply { width = dp(204); height = WRAP_CONTENT; setMargins(0, 0, dp(12), dp(12)) })
     }

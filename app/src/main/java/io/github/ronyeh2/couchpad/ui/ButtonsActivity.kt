@@ -1,7 +1,6 @@
 package io.github.ronyeh2.couchpad.ui
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import io.github.ronyeh2.couchpad.Games
@@ -26,7 +25,7 @@ class ButtonsActivity : Activity() {
         for (b in Button.entries) add(b.label, if (padId != null && b !in own) getString(R.string.same_as_standard, words(profile.action(b))) else words(profile.action(b, padId))) {
             val choices = listOfNotNull<Pair<String, Action?>>(if (padId != null) getString(R.string.as_standard) to null else null, getString(R.string.does_nothing) to if (padId != null) Action.None else null) +
                 profile.spots.map { it.name }.distinct().map { Action.Spot(it) }.map { words(it) to it } + Action.KEYS.map { Action.Key(it) }.map { words(it) to it }
-            AlertDialog.Builder(this).setTitle(b.label).setItems(choices.map { it.first }.toTypedArray()) { _, i -> games.save(profile.bind(b, choices[i].second, padId, padName)); show() }.show()
+            choose(b.label, null, choices.map { (name, action) -> name to { games.save(profile.bind(b, action, padId, padName)); show() } })
         }
         page.getChildAt(at.coerceAtMost(page.childCount - 1)).focusSoon()
     }

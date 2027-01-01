@@ -1,6 +1,7 @@
 package io.github.ronyeh2.couchpad.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -27,8 +28,20 @@ fun Context.panel(): StateListDrawable {
     return StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_focused), shape(true)); addState(intArrayOf(), shape(false)) }
 }
 
+/** After a game's pointer or touches, Android hides focus until the D-pad is used. This keeps it, so that A works at once. */
+fun View.alwaysFocusable() { isFocusable = true; isFocusableInTouchMode = true; isClickable = true }
+
+/** A pop-up with choices. */
+fun Activity.choose(title: CharSequence?, message: CharSequence?, choices: List<Pair<CharSequence, () -> Unit>>) {
+    lateinit var dialog: AlertDialog
+    val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(12)) }
+    if (title != null) column.addView(label(title, 20f, bold = true).apply { setPadding(0, 0, 0, dp(12)) }); if (message != null) column.addView(label(message).apply { setPadding(0, 0, 0, dp(16)) })
+    val rows = choices.map { (name, pick) -> row(name) { dialog.dismiss(); pick() } }; rows.forEach(column::addView)
+    dialog = AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(column) }).create(); dialog.show(); dialog.window?.setBackgroundDrawable(GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(getColor(R.color.night)); setStroke(dp(1), getColor(R.color.quiet)) }); rows.firstOrNull()?.focusSoon()
+}
+
 fun Context.row(title: CharSequence, detail: CharSequence? = null, onClick: () -> Unit) = LinearLayout(this).apply {
-    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = panel(); isFocusable = true; isClickable = true; setPadding(dp(18), dp(12), dp(18), dp(12)); minimumHeight = dp(52)
+    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = panel(); alwaysFocusable(); setPadding(dp(18), dp(12), dp(18), dp(12)); minimumHeight = dp(52)
     addView(label(title, 17f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); if (detail != null) addView(label(detail, 15f, R.color.quiet)); setOnClickListener { onClick() }
     layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
 }

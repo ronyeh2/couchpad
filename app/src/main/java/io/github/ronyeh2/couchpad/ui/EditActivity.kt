@@ -1,7 +1,6 @@
 package io.github.ronyeh2.couchpad.ui
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -62,11 +61,12 @@ class EditActivity : Activity() {
 
     private fun press() {
         val p = places[place]; val x = picture.x0.toInt(); val y = picture.y0.toInt(); moving?.let { s -> moving = null; change(if (s.solo == p.solo) profile.move(s, x, y) else profile.copy(spots = profile.spots + s.copy(x = x, y = y, solo = p.solo))); return }
-        val near = picture.markers.map { it.first }.minByOrNull { hypot((it.x - x).toFloat(), (it.y - y).toFloat()) }?.takeIf { hypot((it.x - x).toFloat(), (it.y - y).toFloat()) < 55 }
-        if (near == null) return waitForButton { change(profile.place(p.player, it, x, y, p.solo, padId, padName)) }
-        AlertDialog.Builder(this).setTitle(name(near.name)).setItems(arrayOf(getString(R.string.move), getString(R.string.add_button), getString(R.string.take_off))) { _, i ->
-            when (i) { 0 -> { moving = near; show() }; 1 -> waitForButton { change(profile.bind(it, Action.Spot(near.name), padId, padName)) }; 2 -> change(profile.remove(near)) }
-        }.show()
+        val near = picture.near() ?: return waitForButton { change(profile.place(p.player, it, x, y, p.solo, padId, padName)) }
+        choose(name(near.name), null, listOf(
+            getString(R.string.move) to { moving = near; show() },
+            getString(R.string.add_button) to { waitForButton { change(profile.bind(it, Action.Spot(near.name), padId, padName)) } },
+            getString(R.string.take_off) to { change(profile.remove(near)) },
+        ))
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
@@ -90,7 +90,7 @@ class EditActivity : Activity() {
     private fun run() { if (!running) { running = true; last = SystemClock.uptimeMillis(); picture.postOnAnimation(step) } }
     private val step = object : Runnable {
         override fun run() {
-            val now = SystemClock.uptimeMillis(); val t = (now - last).coerceAtMost(50) / 1000f; last = now; val x = dx + keyX * .4f; val y = dy + keyY * .4f; if (x == 0f && y == 0f || waitingFor != null) { running = false; return }
+            val now = SystemClock.uptimeMillis(); val t = (now - last).coerceAtMost(50) / 1000f; last = now; val x = dx + keyX * .4f; val y = dy + keyY * .4f; if (x == 0f && y == 0f || waitingFor != null) { running = false; if (moving == null) picture.near()?.let { picture.x0 = it.x.toFloat(); picture.y0 = it.y.toFloat(); picture.invalidate() }; return }   // snaps to a button close by
             picture.x0 = (picture.x0 + x * 800 * t).coerceIn(0f, 1919f); picture.y0 = (picture.y0 + y * 800 * t).coerceIn(0f, 1079f); picture.invalidate(); picture.postOnAnimation(this)
         }
     }
@@ -101,11 +101,12 @@ class EditActivity : Activity() {
         private val night = context.getColor(R.color.night); private val cream = context.getColor(R.color.cream); private val orange = context.getColor(R.color.orange)
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }; private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cream; textAlign = Paint.Align.CENTER }
         private val image = Paint(Paint.FILTER_BITMAP_FLAG)
+        fun near(): Spot? = markers.map { it.first }.minByOrNull { hypot(it.x - x0, it.y - y0) }?.takeIf { hypot(it.x - x0, it.y - y0) < 60 }
         override fun onDraw(c: Canvas) {
             c.save(); c.scale(width / 1920f, height / 1080f); c.drawColor(night); if (picture != null) c.drawBitmap(picture, null, RectF(0f, 0f, 1920f, 1080f), image)
             if (picture == null) { text.textSize = 34f; lines(c, context.getString(R.string.no_picture), 960f, 480f, 1100f) }
-            for ((s, name) in markers) marker(c, s.x.toFloat(), s.y.toFloat(), name, cream); moving?.let { marker(c, x0, y0, it, orange) }
-            if (moving == null) { for ((w, color) in listOf(9f to night, 4f to orange)) { line.strokeWidth = w; line.color = color; c.drawCircle(x0, y0, 30f, line); c.drawLine(x0 - 52, y0, x0 - 14, y0, line); c.drawLine(x0 + 14, y0, x0 + 52, y0, line); c.drawLine(x0, y0 - 52, x0, y0 - 14, line); c.drawLine(x0, y0 + 14, x0, y0 + 52, line) } }
+            val near = if (moving == null) near() else null; for ((s, name) in markers) marker(c, s.x.toFloat(), s.y.toFloat(), name, if (s == near) orange else cream); moving?.let { marker(c, x0, y0, it, orange) }
+            if (moving == null && near == null) { for ((w, color) in listOf(9f to night, 4f to orange)) { line.strokeWidth = w; line.color = color; c.drawCircle(x0, y0, 30f, line); c.drawLine(x0 - 52, y0, x0 - 14, y0, line); c.drawLine(x0 + 14, y0, x0 + 52, y0, line); c.drawLine(x0, y0 - 52, x0, y0 - 14, line); c.drawLine(x0, y0 + 14, x0, y0 + 52, line) } }
             text.textSize = if (waiting) 44f else 30f; val rows = help.split('\n'); val w = rows.maxOf { text.measureText(it) } / 2 + 40; val h = rows.size * text.textSize * 1.35f + 30; val top = if (waiting) 540 - h / 2 - 130 else 40f
             fill.color = night; fill.alpha = 235; c.drawRoundRect(960 - w, top, 960 + w, top + h, 22f, 22f, fill); rows.forEachIndexed { i, r -> c.drawText(r, 960f, top + 15 + text.textSize * (1.05f + 1.35f * i), text) }; c.restore()
         }

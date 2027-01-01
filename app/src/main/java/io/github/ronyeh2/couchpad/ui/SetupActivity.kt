@@ -28,6 +28,7 @@ class SetupActivity : Activity() {
         for (v in listOf(done, again, options)) page.addView(v); page.addView(label(getString(R.string.setup_risk), 14f, R.color.quiet).apply { setPadding(0, dp(12), 0, 0) })
     }
     override fun onResume() { super.onResume(); check() }
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) Device.approvalClosed() }
 
     private fun check() {
         if (busy) return; busy = true; show(R.string.setup_checking)
