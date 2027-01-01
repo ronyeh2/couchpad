@@ -52,7 +52,7 @@ static int setup_mouse(int fd) {
          ioctl(fd, UI_SET_KEYBIT, BTN_RIGHT) >= 0;
 }
 static int setup_keyboard(int fd) {
-  const int k[] = {KEY_ESC, KEY_SPACE, KEY_ENTER, KEY_BACK, KEY_TAB};
+  const int k[] = {KEY_ESC, KEY_SPACE, KEY_ENTER, KEY_BACK, KEY_TAB, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SELECT};
   for (int i = 0; i < FORWARDED; i++)
     if (ioctl(fd, UI_SET_KEYBIT, forwarded[i].code) < 0)
       return 0;
@@ -95,6 +95,8 @@ int virtual_finger_down(int f) { return down[f]; }
 void virtual_finger(int f, int on, int x, int y) {
   if (!on && !down[f])
     return;
+  x = x < 0 ? 0 : x >= SCREEN_W ? SCREEN_W - 1 : x;  // a joystick near the edge can reach past it
+  y = y < 0 ? 0 : y >= SCREEN_H ? SCREEN_H - 1 : y;
   emit(touch, EV_ABS, ABS_MT_SLOT, f);
   if (on) {
     if (!down[f]) {
@@ -113,6 +115,7 @@ void virtual_finger(int f, int on, int x, int y) {
   }
   sync_(touch);
 }
+int virtual_key_down(int code) { return pressed[code]; }
 void virtual_key(int code, int on) {
   pressed[code] = on;
   emit(keyboard, EV_KEY, code, on);

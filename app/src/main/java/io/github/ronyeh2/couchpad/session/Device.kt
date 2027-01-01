@@ -1,8 +1,6 @@
 package io.github.ronyeh2.couchpad.session
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import io.github.ronyeh2.couchpad.adb.AdbConnection
 import io.github.ronyeh2.couchpad.adb.AdbException
 import io.github.ronyeh2.couchpad.adb.AdbKey
@@ -20,14 +18,18 @@ object Device {
     private var connection: AdbConnection? = null
     @Volatile private var attempt: Closeable? = null
     @Volatile private var asking = false
+    @Volatile private var unseen = false
 
     /** With [askMs] 0 it only looks whether CouchPad is already approved, and never opens the approval window. */
     @Synchronized fun connect(context: Context, askMs: Int = APPROVAL_MS, onApproval: () -> Unit = {}): AdbConnection {
         connection?.takeIf { it.isOpen }?.let { return it }
-        try { return AdbConnection.connect("127.0.0.1", PORT, AdbKey.load(context.filesDir), askMs, { attempt = it }) { asking = true; onApproval() }.also { connection = it } } catch (e: IOException) { throw e as? AdbException ?: AdbException(AdbException.Reason.LOST, e) } finally { asking = false }
+        unseen = false; try { return AdbConnection.connect("127.0.0.1", PORT, AdbKey.load(context.filesDir), askMs, { attempt = it }) { asking = true; onApproval() }.also { connection = it } } catch (e: IOException) { throw if (unseen) AdbException(AdbException.Reason.UNSEEN, e) else e as? AdbException ?: AdbException(AdbException.Reason.LOST, e) } finally { asking = false }
     }
-    /** Call when the approval window has closed: Android doesn't report a refusal, so without an answer soon after it was one. */
-    fun approvalClosed() { val a = attempt; if (asking) Handler(Looper.getMainLooper()).postDelayed({ if (asking && a === attempt) thread { a?.close() } }, 1500) }
+    /** Call when the approval window hasn't come up. Android shows one at a time, and skips this one while another is unanswered. */
+    fun approvalUnseen() { if (asking) { unseen = true; giveUp() } }
+    fun giveUp() { attempt?.let { a -> thread { a.close() } } }
+    /** Call when the approval window has closed without an approval. */
+    fun approvalClosed() { if (asking) giveUp() }
     fun helper(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libcouchpad.so").path
     fun run(context: Context, command: String): ByteArray = connect(context).open("exec:$command").use { it.input.readBytes() }
     fun pads(context: Context): List<Pad> = run(context, helper(context) + " pads").decodeToString().lines().mapNotNull(::pad)

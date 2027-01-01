@@ -22,7 +22,7 @@ Of the ones checked in January 2027, none gave two gamepads separate players on 
 
 - Macros, turbo, aim help or anything else that plays for you.
 - Changing, patching or bundling games.
-- On-screen joysticks, swipes as buttons, and gyro. Possible later; the first version maps buttons to taps and holds.
+- Swipes as buttons, and gyro. Possible later.
 
 ## Constraints
 
@@ -63,6 +63,9 @@ Drive Ahead! ships with the app, including rules that follow the game's own log 
 - Edit buttons: a picture of the game. Pick a player and a button name, move a marker onto the on-screen button, then press the pad button for it.
 - Pads: connected and remembered pads. Each uses the standard mapping or its own.
 - Setup: shown until the connection is approved.
+- Options for a game, and Settings for CouchPad.
+
+**Journal** (`Journal.kt`). A short record of starts, sessions, failures and crashes, for finding out later what went wrong.
 
 ## Behaviour
 
@@ -75,11 +78,19 @@ Drive Ahead! ships with the app, including rules that follow the game's own log 
 - The virtual touchscreen exists before the game opens, and goes away once the home screen or CouchPad is up. On devices with a
   touchscreen feature its coming and going is a configuration change, which makes some apps start over.
 - Without network debugging, or with the mapping turned off, CouchPad only opens the game.
+- Opened apps are independent: each has its own task, Android's zygote is its parent, and it stays when CouchPad ends. Back from an
+  app leads to CouchPad's page for it, because that is where it was opened. Only the helper belongs to CouchPad.
+- Android shows one approval window at a time. When CouchPad's screen is still uncovered 4 seconds after asking, the window isn't
+  coming, and CouchPad says so.
+- A mapped joystick puts a finger down in its centre and moves it with the stick. The D-pad moves it too, unless it is mapped.
 
 ## Safety
 
 - Network debugging lets approved devices control the TV. CouchPad only connects to the TV itself. The setup screen says what turning it on means.
 - The key never leaves the app's private storage. Backups are off. It signs login tokens only, and isn't replaced while it can't be read.
+- No other app can open CouchPad's screens, apart from the first one, or read its files. The button editor opens over a game through
+  a name that needs `android.permission.DUMP`, which the adb shell user has.
+- The journal stays in private storage, is at most 128 KB, goes after two weeks without use, and leaves out gamepad addresses.
 - CouchPad has internet permission only because Android requires it for the local connection. It contacts nothing else.
 
 ## Left to the builder

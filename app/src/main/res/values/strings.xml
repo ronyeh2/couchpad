@@ -31,24 +31,27 @@
     <string name="players">The first gamepad to press a button is player 1, the next is player 2.</string>
     <string name="switch_hint">In this game, press both sticks in to switch between the pointer and your buttons.</string>
     <string name="picture_hint">To take a picture for editing, hold Select and press Start in the game.</string>
-    <string name="connecting">Starting…</string>
+    <string name="opening">Opening %1$s</string>
+    <string name="connecting">Getting the gamepads ready…</string>
     <string name="approve">Choose Allow in the window on the screen.</string>
     <string name="playing">Gamepads are mapped while the game is open.</string>
     <string name="failed_off">Network debugging is off, so the gamepads can\'t be mapped.</string>
     <string name="failed_refused">CouchPad isn\'t allowed to use network debugging, so the gamepads can\'t be mapped.</string>
+    <string name="failed_unseen">Android has to approve CouchPad, but it isn\'t showing its window. Another device\'s request is probably still waiting for an answer.\n\nIn Developer options, turn Network debugging off and on again. Then try again.</string>
     <string name="failed_lost">The connection ended. Press Play to try again.</string>
     <string name="gone">This app isn\'t installed any more.</string>
     <string name="failed_open">Android doesn\'t let CouchPad open this app.</string>
-    <string name="problem">CouchPad: %1$s</string>
+    <string name="problem" translatable="false">CouchPad: %1$s</string>
     <string name="stopped">CouchPad stopped. The gamepads work as usual again.</string>
     <string name="failed_helper">The helper couldn\'t start: %1$s</string>
 
     <string name="setup_title">Let CouchPad read your gamepads</string>
     <string name="setup_why">Android only lets its debugging service do this, so CouchPad connects to this TV\'s own network debugging.</string>
     <string name="setup_checking">Checking…</string>
-    <string name="setup_off">Network debugging is off.\n\nOpen Developer options and turn on Network debugging. If you don\'t see Developer options, open Settings, About, and press OK on Build seven times.</string>
+    <string name="setup_off">Network debugging is off.\n\nOpen Developer options and turn on Network debugging. If you don\'t see Developer options, open Settings, Device Preferences, About, and press OK on Build seven times.</string>
     <string name="setup_waiting">A window asks whether to allow debugging.\n\nTurn on “Always allow”, then choose Allow. Without “Always allow”, it asks every time.</string>
     <string name="setup_refused">CouchPad wasn\'t allowed.\n\nPress Try again, then choose Allow in the window that opens.</string>
+    <string name="setup_unseen">Android isn\'t showing its approval window. Another device\'s request is probably still waiting for an answer.\n\nOpen Developer options, turn Network debugging off and on again, and come back here.</string>
     <string name="setup_done">All set. You can play.</string>
     <string name="setup_risk">While network debugging is on, computers on your network can ask to control this TV. Each one needs your approval on this screen.</string>
     <string name="developer_options">Developer options</string>
@@ -59,7 +62,7 @@
     <string name="player_n">Player %1$d</string>
     <string name="player_alone">Player 1, playing alone</string>
     <string name="editor_for">%1$s, only for %2$s</string>
-    <string name="press_button">Press the gamepad button for this spot</string>
+    <string name="press_button">Press the gamepad button for this spot, or move a stick</string>
     <string name="press_wait">Wait to cancel</string>
     <string name="move">Move</string>
     <string name="add_button">Add another gamepad button</string>
@@ -80,4 +83,90 @@
     <string name="does_key">Sends the %1$s key</string>
     <string name="same_as_standard">%1$s (standard)</string>
     <string name="as_standard">Same as standard</string>
+
+    <string name="pad_busy">another app is using %1$s</string>
+    <string name="no_touchscreen">Android refused the virtual touchscreen (%1$s)</string>
+    <string name="no_game_log">the game\'s log can\'t be read, so switching between pointer and buttons may not be automatic</string>
+
+    <string name="button_start" translatable="false">Start</string>
+    <string name="button_select" translatable="false">Select</string>
+    <string name="button_l3">Left stick click</string>
+    <string name="button_r3">Right stick click</string>
+    <string name="button_up">D-pad up</string>
+    <string name="button_down">D-pad down</string>
+    <string name="button_left">D-pad left</string>
+    <string name="button_right">D-pad right</string>
+    <string name="stick_up">Stick up</string>
+    <string name="stick_down">Stick down</string>
+    <string name="stick_left">Stick left</string>
+    <string name="stick_right">Stick right</string>
+    <string name="up">up</string>
+    <string name="down">down</string>
+    <string name="left">left</string>
+    <string name="right">right</string>
+
+    <string name="settings">Settings</string>
+    <string name="options">Options</string>
+    <string name="options_for">Options for %1$s</string>
+    <string name="games_hint_play">Choose a game to play it with gamepads. Hold the button for its page.</string>
+    <string name="on_press">Choosing a game</string>
+    <string name="press_page">Opens its page</string>
+    <string name="press_play">Starts it at once</string>
+    <string name="order">Order</string>
+    <string name="order_name">By name</string>
+    <string name="order_recent">Last played first</string>
+    <string name="size">Size of the games</string>
+    <string name="size_small">Small</string>
+    <string name="size_medium">Medium</string>
+    <string name="size_large">Large</string>
+    <string name="accent">Colour</string>
+    <string name="orange">Orange</string>
+    <string name="blue">Blue</string>
+    <string name="green">Green</string>
+    <string name="pink">Pink</string>
+    <string name="yellow">Yellow</string>
+    <string name="language">Language</string>
+    <string name="language_system">Same as the TV</string>
+    <string name="reminder">Show the shortcuts when a game opens</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="reminder_text">Both sticks pressed in: pointer or buttons. Select + Start: picture for editing.</string>
+    <string name="version">CouchPad %1$s</string>
+    <string name="start_with">When the game opens, start with</string>
+    <string name="start_pointer">The pointer</string>
+    <string name="start_buttons">Your buttons</string>
+    <string name="pointer_speed">Pointer speed</string>
+    <string name="slow">Slow</string>
+    <string name="normal">Normal</string>
+    <string name="fast">Fast</string>
+    <string name="very_fast">Very fast</string>
+    <string name="dpad_in_menus">The D-pad in menus</string>
+    <string name="dpad_pointer">Moves the pointer</string>
+    <string name="dpad_remote">Works like a TV remote</string>
+    <string name="b_in_menus">B in menus</string>
+    <string name="b_back">Back</string>
+    <string name="b_esc">Sends the Esc key</string>
+    <string name="dead_zone">How far a stick moves before it counts</string>
+    <string name="small">A little</string>
+    <string name="large">A lot, for worn sticks</string>
+    <string name="players_option">Gamepads</string>
+    <string name="players_each">Each is another player</string>
+    <string name="players_one">All are player 1</string>
+    <string name="copy_buttons">Copy the buttons of another game</string>
+    <string name="copy_replaces">They replace the buttons of this game.</string>
+    <string name="restore_preset">Restore the included mapping</string>
+    <string name="restore_question">Go back to the mapping that came with CouchPad? Your changes to this game are lost.</string>
+    <string name="clear_buttons">Start over without buttons</string>
+    <string name="clear_question">Remove all buttons and options of this game?</string>
+    <string name="start_over">Start over</string>
+    <string name="does_spot_stays">Presses “%1$s” until pressed again</string>
+    <string name="joystick_left">Left joystick</string>
+    <string name="joystick_right">Right joystick</string>
+    <string name="stick_question">Is there a joystick at this place in the game?</string>
+    <string name="stick_whole">Yes, the stick moves it</string>
+    <string name="stick_one_way">No, a button for: %1$s</string>
+    <string name="bigger">Bigger</string>
+    <string name="smaller">Smaller</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_hebrew" translatable="false">עברית</string>
 </resources>

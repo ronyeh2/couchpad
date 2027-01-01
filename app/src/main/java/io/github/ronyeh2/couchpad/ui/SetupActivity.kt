@@ -1,7 +1,6 @@
 package io.github.ronyeh2.couchpad.ui
 
 import android.Manifest
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,7 +16,7 @@ import io.github.ronyeh2.couchpad.session.Device
 import kotlin.concurrent.thread
 
 /** Gets CouchPad approved by this TV's network debugging. */
-class SetupActivity : Activity() {
+class SetupActivity : Screen() {
     private lateinit var status: TextView
     private lateinit var again: View
     private lateinit var options: View
@@ -32,19 +31,18 @@ class SetupActivity : Activity() {
         for (v in listOf(done, again, options)) page.addView(v); page.addView(label(getString(R.string.setup_risk), 14f, R.color.quiet).apply { setPadding(0, dp(12), 0, 0) })
     }
     override fun onResume() { super.onResume(); check() }
-    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) Device.approvalClosed() }
 
     private fun check() {
         if (busy) return; busy = true; show(R.string.setup_checking)
         thread {
-            val text = try { Device.connect(this) { runOnUiThread { show(R.string.setup_waiting) } }; R.string.setup_done } catch (e: AdbException) { if (e.reason == AdbException.Reason.OFF) R.string.setup_off else R.string.setup_refused }
-            runOnUiThread { busy = false; if (!isDestroyed) show(text) }
+            val text = try { Device.connect(this) { runOnUiThread { show(R.string.setup_waiting); waitForApproval(true) } }; R.string.setup_done } catch (e: AdbException) { when (e.reason) { AdbException.Reason.OFF -> R.string.setup_off; AdbException.Reason.UNSEEN -> R.string.setup_unseen; else -> R.string.setup_refused } }
+            runOnUiThread { busy = false; waitForApproval(false); if (!isDestroyed) show(text) }
         }
     }
     private fun show(text: Int) {
         status.setText(text); val finished = text == R.string.setup_done; val waiting = text == R.string.setup_checking || text == R.string.setup_waiting
-        done.visibility = if (finished) View.VISIBLE else View.GONE; again.visibility = if (finished || waiting) View.GONE else View.VISIBLE; options.visibility = if (text == R.string.setup_off) View.VISIBLE else View.GONE
+        done.visibility = if (finished) View.VISIBLE else View.GONE; again.visibility = if (finished || waiting) View.GONE else View.VISIBLE; options.visibility = if (text == R.string.setup_off || text == R.string.setup_unseen) View.VISIBLE else View.GONE
         if (finished && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }   // for messages over a game
-        (if (finished) done else if (text == R.string.setup_off) options else again).focusSoon()
+        (if (finished) done else if (text == R.string.setup_off || text == R.string.setup_unseen) options else again).focusSoon()
     }
 }

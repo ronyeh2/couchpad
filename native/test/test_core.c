@@ -16,9 +16,13 @@ static int failed, checks;
 static struct {
   int down, x, y;
 } F[MAX_FINGERS];
-static int keys[16], nkeys;
+static int keys[16], nkeys, first_x, first_y;
 static void finger(void *c, int f, int d, int x, int y) {
   (void)c;
+  if (d && !F[f].down) {
+    first_x = x;
+    first_y = y;
+  }
   F[f].down = d;
   if (d) {
     F[f].x = x;
@@ -192,6 +196,85 @@ static void never_too_many_fingers(void) {
     mapper_input(&M, 0, i, 1);
   CHECK(count() == 4);
 }
+static void reads_the_options(void) {
+  start("app x\nstart play\nmenu remote\ndead-zone 30\nplayers one\nstick 1 left 300 800 150\nstick 1 right 1600 800 "
+        "120 solo\nspot 1 a 1 1\nbind A spot a toggle\nbind B spot a\n");
+  CHECK(P.start_play && P.remote && P.together);
+  CHECK(P.dead > .29f && P.dead < .31f);
+  CHECK(P.sticks == 2 && P.stick[0].side == 0 && P.stick[0].radius == 150 && P.stick[1].side == 1 && P.stick[1].solo);
+  CHECK(P.act[IN_A].toggle && !P.act[IN_B].toggle);
+  start("app x\n");
+  CHECK(!P.start_play && !P.remote && !P.together && P.dead > .17f && P.dead < .19f);
+  const char *bad[] = {"app x\nstart now\n",          "app x\nmenu tv\n",          "app x\ndead-zone 90\n",
+                       "app x\nplayers two\n",        "app x\nstick 1 up 1 1 1\n", "app x\nstick 1 left 1 1 0\n",
+                       "app x\nbind A spot a twice\n"};
+  for (unsigned i = 0; i < sizeof bad / sizeof *bad; i++)
+    CHECK(!profile_parse(&P, bad[i], err, sizeof err));
+}
+static const char *STICKS = "app x\ndead-zone 20\nstick 1 left 300 800 100\nstick 2 left 1500 800 100\nstick 1 right "
+                            "900 500 50\nspot 1 a 1 1\nbind A spot a\n";
+static void joystick_follows_the_stick(void) {
+  start(STICKS);
+  CHECK(mapper_stick(&M, 0, 0, 1, 0));
+  CHECK(touching(400, 800) && count() == 1);
+  CHECK(mapper_stick(&M, 0, 0, 0, -.6f));  // half way between the dead zone and the edge
+  CHECK(touching(300, 750) && count() == 1);
+  CHECK(mapper_stick(&M, 0, 0, 1, 1));  // never past the edge
+  CHECK(touching(371, 871) || touching(370, 870));
+  CHECK(mapper_stick(&M, 0, 0, .1f, .1f));
+  CHECK(count() == 0);
+}
+static void joystick_starts_in_its_centre(void) {
+  start(STICKS);
+  mapper_stick(&M, 0, 0, 1, 0);
+  CHECK(first_x == 300 && first_y == 800);
+}
+static void each_player_has_a_joystick(void) {
+  start(STICKS);
+  mapper_stick(&M, 1, 0, 1, 0);
+  mapper_stick(&M, 0, 0, -1, 0);
+  CHECK(touching(400, 800) && touching(1400, 800) && count() == 2);
+  mapper_input(&M, 1, IN_A, 1);
+  mapper_stick(&M, 1, 1, 0, 1);
+  CHECK(touching(900, 550) && count() == 4);
+  mapper_release(&M, 1);
+  CHECK(count() == 1 && touching(1400, 800));
+  mapper_detach(&M, 0);
+  CHECK(count() == 0);
+}
+static void a_stick_without_joystick_is_free(void) {
+  start("app x\nstick 1 left 300 800 100\n");
+  CHECK(!mapper_stick(&M, 0, 1, 1, 0));
+  CHECK(count() == 0);
+  start("app x\n");
+  CHECK(!mapper_stick(&M, 0, 0, 1, 0));
+  CHECK(mapper_player(&M, 0) == -1);
+}
+static void a_toggle_stays_until_pressed_again(void) {
+  start("app x\nspot 1 a 5 5\nbind A spot a toggle\n");
+  mapper_input(&M, 0, IN_A, 1);
+  mapper_input(&M, 0, IN_A, 0);
+  CHECK(touching(5, 5));
+  mapper_input(&M, 0, IN_A, 1);
+  CHECK(count() == 0);
+  mapper_input(&M, 0, IN_A, 0);
+  CHECK(count() == 0);
+  mapper_input(&M, 0, IN_A, 1);
+  mapper_input(&M, 0, IN_A, 0);
+  mapper_release(&M, 0);
+  CHECK(count() == 0);
+  mapper_input(&M, 0, IN_A, 1);
+  CHECK(touching(5, 5));
+}
+static void everyone_can_be_player_one(void) {
+  start("app x\nplayers one\nspot 1 a 5 5\nspot 1 b 6 6\nspot 2 a 7 7\nbind A spot a\nbind B spot b\n");
+  mapper_input(&M, 0, IN_A, 1);
+  mapper_input(&M, 1, IN_B, 1);
+  CHECK(touching(5, 5) && touching(6, 6) && count() == 2);
+  mapper_input(&M, 1, IN_A, 1);
+  mapper_input(&M, 0, IN_A, 0);
+  CHECK(touching(5, 5));
+}
 static void knows_the_games_processes(void) {
   start("app a.b\nprocess other.name\naway com.home\naway my.app\n");
   CHECK(profile_runs(&P, "a.b"));
@@ -240,6 +323,13 @@ int main(int c, char **v) {
   solo_layout();
   never_too_many_fingers();
   missing_spots_are_ignored();
+  reads_the_options();
+  joystick_follows_the_stick();
+  joystick_starts_in_its_centre();
+  each_player_has_a_joystick();
+  a_stick_without_joystick_is_free();
+  a_toggle_stays_until_pressed_again();
+  everyone_can_be_player_one();
   knows_the_games_processes();
   knows_the_screens_outside_games();
   accepts_a_game_without_mapping();

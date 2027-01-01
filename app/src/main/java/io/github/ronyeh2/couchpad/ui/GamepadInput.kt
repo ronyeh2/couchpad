@@ -3,6 +3,7 @@ package io.github.ronyeh2.couchpad.ui
 import android.view.KeyEvent
 import android.view.MotionEvent
 import io.github.ronyeh2.couchpad.profile.Button
+import kotlin.math.abs
 import kotlin.math.max
 
 /** Tells which mappable button was just pressed, whether the gamepad reports it as a key or as an axis. */
@@ -27,4 +28,6 @@ class GamepadInput {
         }
         val pressed = (now - held).firstOrNull(); held = now; return pressed
     }
+
+    fun rightStick(axis: (Int) -> Float) = max(abs(axis(MotionEvent.AXIS_Z)), abs(axis(MotionEvent.AXIS_RZ))) > .5f
 }

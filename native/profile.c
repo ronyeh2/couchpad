@@ -93,6 +93,10 @@ static int numbers(char *w[], int n, int *v[]) {
       return 0;
   return 1;
 }
+static int either(const char *s, const char *no, const char *yes, int *v) {
+  *v = !strcmp(s, yes);
+  return *v || !strcmp(s, no);
+}
 static int copy(char *to, size_t size, const char *from) {
   if (!*from || strlen(from) >= size)
     return 0;
@@ -149,16 +153,42 @@ static int line(Profile *p, char *w[], int n, PadMap **pad) {
     int i = n > 2 ? profile_input(w[1]) : -1;
     if (i < 0)
       return 0;
-    Action a = {ACT_UNSET, 0};
+    Action a = {.type = ACT_UNSET};
     if (n == 3 && !strcmp(w[2], "none"))
       a.type = ACT_NONE;
-    else if (n == 4 && !strcmp(w[2], "spot") && (a.arg = name_index(p, w[3])) >= 0)
+    else if ((n == 4 || (n == 5 && !strcmp(w[4], "toggle"))) && !strcmp(w[2], "spot") &&
+             (a.arg = name_index(p, w[3])) >= 0) {
       a.type = ACT_SPOT;
-    else if (n == 4 && !strcmp(w[2], "key") && (a.arg = key_code(w[3])))
+      a.toggle = n == 5;
+    } else if (n == 4 && !strcmp(w[2], "key") && (a.arg = key_code(w[3])))
       a.type = ACT_KEY;
     else
       return 0;
     (*pad ? (*pad)->act : p->act)[i] = a;
+    return 1;
+  }
+  if (!strcmp(c, "stick")) {
+    if ((n != 6 && n != 7) || p->sticks == MAX_STICKS || (n == 7 && strcmp(w[6], "solo")))
+      return 0;
+    Stick s = {.solo = n == 7, .side = !strcmp(w[2], "right")};
+    if ((!s.side && strcmp(w[2], "left")) || !number(w[1], &s.player) || s.player < 1 || s.player > MAX_PLAYERS ||
+        !numbers(w + 3, 3, (int *[]){&s.x, &s.y, &s.radius}) || !s.radius)
+      return 0;
+    s.player--;
+    p->stick[p->sticks++] = s;
+    return 1;
+  }
+  if (!strcmp(c, "start"))
+    return n == 2 && either(w[1], "menu", "play", &p->start_play);
+  if (!strcmp(c, "menu"))
+    return n == 2 && either(w[1], "pointer", "remote", &p->remote);
+  if (!strcmp(c, "players"))
+    return n == 2 && either(w[1], "each", "one", &p->together);
+  if (!strcmp(c, "dead-zone")) {
+    int v;
+    if (n != 2 || !number(w[1], &v) || v < 1 || v > 60)
+      return 0;
+    p->dead = v / 100.f;
     return 1;
   }
   int t = !strcmp(c, "play-when")   ? RULE_PLAY
@@ -204,6 +234,7 @@ static int line(Profile *p, char *w[], int n, PadMap **pad) {
 int profile_parse(Profile *p, const char *text, char *err, int errlen) {
   memset(p, 0, sizeof *p);
   p->speed = 900;
+  p->dead = .18f;
   p->back = KEY_BACK;
   PadMap *pad = NULL;
   int no = 0;

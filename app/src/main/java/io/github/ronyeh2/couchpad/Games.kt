@@ -22,7 +22,7 @@ object Games {
     fun picture(context: Context, app: String) = File(context.filesDir, "pictures/$app.png")
     fun launchIntent(context: Context, app: String): Intent? = context.packageManager.run { getLeanbackLaunchIntentForPackage(app) ?: getLaunchIntentForPackage(app) }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     /** False when Android doesn't let this app open it, or it is gone. */
-    fun open(context: Context, app: String): Boolean = try { launchIntent(context, app)?.let { context.startActivity(it); true } ?: false } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
+    fun open(context: Context, app: String): Boolean = try { launchIntent(context, app)?.let { context.startActivity(it); Settings(context).play(app); true } ?: false } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
 
     fun notOpened(context: Context, app: String) = if (launchIntent(context, app) == null) R.string.gone else R.string.failed_open
 

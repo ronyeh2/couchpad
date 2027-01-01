@@ -22,6 +22,7 @@ typedef struct {
 } Gamepad;
 
 extern Gamepad gamepads[MAX_PADS];
+extern float gamepad_dead;  // how far a stick moves before it counts
 void gamepads_init(void);
 void gamepads_scan(void (*found)(int pad));
 int gamepad_grab(int pad, int on);  // 1 when it worked

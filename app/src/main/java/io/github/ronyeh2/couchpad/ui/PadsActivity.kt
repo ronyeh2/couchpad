@@ -1,6 +1,5 @@
 package io.github.ronyeh2.couchpad.ui
 
-import android.app.Activity
 import android.content.Intent
 import io.github.ronyeh2.couchpad.Games
 import io.github.ronyeh2.couchpad.R
@@ -10,7 +9,7 @@ import io.github.ronyeh2.couchpad.session.Pad
 import kotlin.concurrent.thread
 
 /** Connected gamepads and the ones that have their own buttons for this game. */
-class PadsActivity : Activity() {
+class PadsActivity : Screen() {
     override fun onResume() {
         super.onResume(); val app = intent.getStringExtra("app") ?: return finish(); val page = page(getString(R.string.gamepads), getString(R.string.pads_help), 720); val status = label(getString(R.string.pads_loading), 15f, R.color.quiet); page.addView(status)
         thread {

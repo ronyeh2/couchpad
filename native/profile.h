@@ -4,6 +4,7 @@
 #define MAX_PLAYERS 4
 #define MAX_SPOTS 200
 #define MAX_NAMES 64
+#define MAX_STICKS 16
 #define MAX_PADMAPS 32
 #define MAX_PROCESSES 16
 #define PROCESS_LEN 256
@@ -36,11 +37,14 @@ enum input {
 enum action_type { ACT_UNSET, ACT_NONE, ACT_SPOT, ACT_KEY };
 typedef struct {
   enum action_type type;
-  int arg;
+  int arg, toggle;
 } Action;  // arg: spot name index, or Linux key code
 typedef struct {
   int player, name, solo, x, y;
 } Spot;
+typedef struct {
+  int player, side, solo, x, y, radius;  // side: 0 left, 1 right
+} Stick;
 typedef struct {
   char id[ID_LEN];
   Action act[INPUTS];
@@ -67,6 +71,10 @@ typedef struct {
   int names;
   Spot spot[MAX_SPOTS];
   int spots;
+  Stick stick[MAX_STICKS];
+  int sticks;
+  int start_play, remote, together;  // options: start with the buttons, D-pad as a remote in menus, one player
+  float dead;                        // how far a stick moves before it counts
   Action act[INPUTS];
   PadMap pad[MAX_PADMAPS];
   int pads;

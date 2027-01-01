@@ -5,6 +5,10 @@
     <color name="cream">#F0EADC</color>
     <color name="quiet">#9FB0C0</color>
     <color name="orange">#FF7A3D</color>
+    <color name="blue">#4DB2FF</color>
+    <color name="green">#5FD68A</color>
+    <color name="pink">#FF7EB6</color>
+    <color name="yellow">#FFD24A</color>
     <style name="CouchPad" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
         <item name="android:colorAccent">@color/orange</item>

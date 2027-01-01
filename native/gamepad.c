@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 Gamepad gamepads[MAX_PADS];
+float gamepad_dead = .18f;
 const struct forwarded forwarded[FORWARDED] = {
     {"HOME", KEY_HOMEPAGE},
     {"BUTTON_MODE", KEY_HOMEPAGE},
@@ -210,7 +211,7 @@ int gamepad_read(int pad, void (*button)(int, int, int)) {
   }
   return 1;
 }
-static float dead(float v) { return v > -.18f && v < .18f ? 0 : v; }
+static float dead(float v) { return v > -gamepad_dead && v < gamepad_dead ? 0 : v; }
 void gamepad_stick(int pad, float *lx, float *ly, float *rx, float *ry, float *hx, float *hy) {
   Gamepad *g = &gamepads[pad];
   int z = 0;

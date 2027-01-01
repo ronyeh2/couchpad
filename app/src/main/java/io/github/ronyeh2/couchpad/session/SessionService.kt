@@ -11,13 +11,17 @@ import android.content.res.Configuration
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.util.Log
 import android.widget.Toast
+import io.github.ronyeh2.couchpad.App
 import io.github.ronyeh2.couchpad.Games
 import io.github.ronyeh2.couchpad.R
+import io.github.ronyeh2.couchpad.Settings
+import io.github.ronyeh2.couchpad.inChosenLanguage
 import io.github.ronyeh2.couchpad.adb.AdbConnection
 import io.github.ronyeh2.couchpad.adb.AdbException
 import io.github.ronyeh2.couchpad.ui.MainActivity
+import java.io.FileDescriptor
+import java.io.PrintWriter
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -27,6 +31,7 @@ class SessionService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var run: Run? = null
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inChosenLanguage())
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("play", getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW))
@@ -36,6 +41,7 @@ class SessionService : Service() {
         if (app == null) stopSelf() else run = Run(app, before).also { it.start() }
         return START_NOT_STICKY
     }
+    override fun dump(fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) = App.dump(writer)
     override fun onDestroy() { run?.end(); if (run != null) report(State.Idle); run = null; super.onDestroy() }
 
     private inner class Run(val app: String, private var before: Run?) {
@@ -47,25 +53,29 @@ class SessionService : Service() {
         fun start() = thread(name = "session") {
             try {
                 report(State.Connecting); before?.over?.await(HELPER_MS + 500, TimeUnit.MILLISECONDS); before = null   // two helpers would fight over the gamepads
-                val stream = Device.connect(this@SessionService) { report(State.NeedsApproval) }.open("exec:" + Device.helper(this@SessionService) + " session")
+                val stream = Device.connect(this@SessionService) { App.note("asking for approval"); report(State.NeedsApproval) }.open("exec:" + Device.helper(this@SessionService) + " session")
                 helper = stream; if (ended) { stream.close(); return@thread }
                 stream.output.write(Games.profiles(this@SessionService).get(app).forHelper(Games.processes(this@SessionService, app), Games.outside(this@SessionService)).toByteArray())
                 stream.input.bufferedReader().forEachLine { line -> if (!ended) hear(line) }
                 if (!ended) main.post { stopped() }
-            } catch (e: AdbException) { if (!ended) fail(when (e.reason) { AdbException.Reason.OFF -> R.string.failed_off; AdbException.Reason.REFUSED -> R.string.failed_refused; AdbException.Reason.LOST -> R.string.failed_lost }, setup = e.reason != AdbException.Reason.LOST)
+            } catch (e: AdbException) { if (!ended) fail(when (e.reason) { AdbException.Reason.OFF -> R.string.failed_off; AdbException.Reason.REFUSED -> R.string.failed_refused; AdbException.Reason.UNSEEN -> R.string.failed_unseen; AdbException.Reason.LOST -> R.string.failed_lost }, setup = e.reason != AdbException.Reason.LOST)
             } finally { over.countDown(); main.post { if (run === this) { run = null; stopSelf() } } }
         }
-        fun end() { ended = true; thread { helper?.endWith("stop\n", HELPER_MS) } }
+        fun end() { ended = true; if (helper == null) Device.giveUp(); thread { helper?.endWith("stop\n", HELPER_MS) } }
 
         private fun hear(line: String) {
-            Log.i("CouchPad", line)
+            App.note(line)
             when (line.substringBefore(' ')) {
                 "ready" -> { ready = true; main.post { open() } }
                 "picture" -> thread { takePicture() }
                 "gone" -> left = true
-                "error" -> { last = line.substringAfter(' '); if (ready) main.post { tell(getString(R.string.problem, last)) } }
+                "error" -> { last = problem(line.substringAfter(' ')); if (ready) main.post { tell(getString(R.string.problem, last)) } }
                 else -> if (!ready) last = line
             }
+        }
+        private fun problem(text: String): String {
+            val detail = text.substringAfter(' ')
+            return when (text.substringBefore(' ')) { "busy" -> getString(R.string.pad_busy, detail); "touchscreen" -> getString(R.string.no_touchscreen, detail); "log" -> getString(R.string.no_game_log); else -> text }
         }
         /** The helper has ended without being asked to. */
         private fun stopped() { if (!ready) fail(R.string.failed_helper, last ?: "") else { if (!left) tell(getString(R.string.stopped)); if (state is State.Playing) report(State.Idle) } }
@@ -74,15 +84,16 @@ class SessionService : Service() {
         private fun open(tries: Int = 30) {
             if (ended) return
             if (tries > 0 && resources.configuration.touchscreen == Configuration.TOUCHSCREEN_NOTOUCH && packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) { main.postDelayed({ open(tries - 1) }, 50); return }
-            if (Games.open(this@SessionService, app)) report(State.Playing(app)) else { fail(Games.notOpened(this@SessionService, app), openAnyway = false); end() }
+            App.note("opening $app"); if (Games.open(this@SessionService, app)) { report(State.Playing(app)); remind() } else { fail(Games.notOpened(this@SessionService, app), openAnyway = false); end() }
         }
-        private fun fail(message: Int, detail: String = "", setup: Boolean = false, openAnyway: Boolean = true) = report(State.Failed(app, getString(message, detail), setup, openAnyway))
+        private fun remind() { if (Settings(this@SessionService).reminder == Settings.Reminder.ON && Games.profiles(this@SessionService).get(app).rules.none { it.startsWith("play-when") }) tell(getString(R.string.reminder_text)) }
+        private fun fail(message: Int, detail: String = "", setup: Boolean = false, openAnyway: Boolean = true) { App.note("failed: " + resources.getResourceEntryName(message) + " " + detail); report(State.Failed(app, getString(message, detail), setup, openAnyway)) }
         private fun tell(text: String) = Toast.makeText(this@SessionService, text, Toast.LENGTH_LONG).show()
 
         private fun takePicture() = runCatching {
             val png = Device.run(this@SessionService, "screencap -p"); if (png.size < 1000) return@runCatching
             Games.picture(this@SessionService, app).apply { parentFile!!.mkdirs() }.writeBytes(png)
-            Device.run(this@SessionService, "am start -n $packageName/${MainActivity::class.java.name} --es edit $app")   // only the adb shell user may open a screen over a game
+            Device.run(this@SessionService, "am start -n $packageName/${MainActivity.EDITOR} --es edit $app")   // only the adb shell user may open a screen over a game
         }
     }
 

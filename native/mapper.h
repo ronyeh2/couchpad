@@ -13,7 +13,7 @@ typedef struct {
 typedef struct {
   int player;
   char id[ID_LEN];
-  unsigned held;
+  unsigned held, kept;  // kept: what stays pressed until it is pressed again
 } MapperPad;
 typedef struct {
   const Profile *p;
@@ -26,14 +26,18 @@ typedef struct {
     long when;
     int finger;
   } name[MAX_PLAYERS][MAX_NAMES];  // who holds each spot, and since when
+  struct {
+    int finger, pad, x, y;
+  } stick[MAX_PLAYERS][2];
   unsigned fingers;
 } Mapper;
 
 void mapper_init(Mapper *m, const Profile *p, Sink sink);
 void mapper_attach(Mapper *m, int pad, const char *id);
 void mapper_input(Mapper *m, int pad, int input, int on);
-void mapper_release(Mapper *m, int pad);  // lifts everything the gamepad holds
-void mapper_detach(Mapper *m, int pad);   // also frees its player number
+int mapper_stick(Mapper *m, int pad, int side, float x, float y);  // 1 when the game has a joystick for this stick
+void mapper_release(Mapper *m, int pad);                           // lifts everything the gamepad holds
+void mapper_detach(Mapper *m, int pad);                            // also frees its player number
 void mapper_solo(Mapper *m, int on);
 int mapper_join(Mapper *m, int pad);          // the player number from 0, taking a free one if needed
 int mapper_player(const Mapper *m, int pad);  // -1 until it has pressed something

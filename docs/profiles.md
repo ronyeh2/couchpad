@@ -8,8 +8,10 @@ Positions are on a 1920 x 1080 screen, whatever the real size is. `#` starts a c
     app <package>                      log-tag <tag>            pointer-speed <n>     back <KEY>
     mapping off                        CouchPad opens the game and leaves the gamepads to it
     spot <player> <name> <x> <y> [solo]
-    bind <INPUT> spot <name> | key <KEY> | none
+    stick <player> left|right <x> <y> <radius> [solo]
+    bind <INPUT> spot <name> [toggle] | key <KEY> | none
     pad <id> <name...>                 following bind lines apply to this gamepad only
+    start menu|play                    menu pointer|remote      dead-zone <1-60>      players each|one
     solo-when-blue <x> <y>
     play-when|menu-when|look-when "<text>" [x y] [back-clicks]
     menu-when-color <x> <y> <r> <g> <b> [x y]
@@ -21,13 +23,25 @@ Positions are on a 1920 x 1080 screen, whatever the real size is. `#` starts a c
 `KEY` is one of ESC SPACE ENTER BACK TAB.
 
 - `spot` says where a player's on-screen button is. Players are 1 to 4. Names are up to 15 characters.
-- `bind` says what a gamepad button does: hold a spot, send a key, or nothing.
+- `bind` says what a gamepad button does: hold a spot, send a key, or nothing. With `toggle`, the spot stays pressed until the
+  button is pressed again.
+- `stick` is an on-screen joystick for one of the gamepad's sticks: its centre, and how far it moves.
 - `left` and `right` are a pair, and so are `up` and `down`: the latest press wins.
 - `bind` lines after a `pad` line are for that gamepad only. Everything else stays as in the standard mapping.
 - `back` is the key B sends in menus. It is BACK unless you change it.
 
-A profile holds up to 200 spots and 32 gamepads. When CouchPad starts the helper, it adds `process` lines, for the game's processes
+A profile holds up to 200 spots, 16 joysticks and 32 gamepads. When CouchPad starts the helper, it adds `process` lines, for the game's processes
 that aren't named after it, and `away` lines, for the screens that mean the game has been left.
+
+## Options
+
+The first value is used when the line isn't there.
+
+- `start menu` or `play`: whether the game opens with the pointer or the buttons. Only for games without `play-when` lines.
+- `menu pointer` or `remote`: whether the D-pad moves the pointer in menus, or sends arrows, with A as OK.
+- `dead-zone 18`: how far a stick moves before it counts, in percent.
+- `players each` or `one`: whether every gamepad is another player.
+- `pointer-speed 900`: in pixels a second.
 
 ## Telling menus from play
 

@@ -18,12 +18,15 @@
     </queries>
 
     <application
+        android:name=".App"
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:dataExtractionRules="@xml/no_backup"
         android:enableOnBackInvokedCallback="false"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales"
+        android:supportsRtl="true"
         android:theme="@style/CouchPad">
         <!-- The helper's touchscreen appears and goes while these are open. -->
         <activity android:name=".ui.MainActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" android:exported="true" android:launchMode="singleTask">
@@ -33,12 +36,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Opens the button editor. Without this permission, which the adb shell user has, no other app can. -->
+        <activity-alias android:name=".ui.OpenEditor" android:targetActivity=".ui.MainActivity" android:exported="true" android:permission="android.permission.DUMP" />
         <activity android:name=".ui.AddGameActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
         <activity android:name=".ui.GameActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
         <activity android:name=".ui.SetupActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
         <activity android:name=".ui.EditActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
         <activity android:name=".ui.ButtonsActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
         <activity android:name=".ui.PadsActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".ui.OptionsActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".ui.SettingsActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
         <service android:name=".session.SessionService" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Maps gamepads for the game being played" />
         </service>

@@ -156,13 +156,19 @@ static int move_pointer(void) {
       continue;
     float lx, ly, rx, ry, hx, hy;
     gamepad_stick(i, &lx, &ly, &rx, &ry, &hx, &hy);
-    if (rx || ry)
+    if (playing) {
+      int pad_too = mapper_action(&M, i, IN_LEFT).type == ACT_UNSET && mapper_action(&M, i, IN_UP).type == ACT_UNSET;
+      mapper_stick(&M, i, 0, lx || !pad_too ? lx : hx, ly || !pad_too ? ly : hy);
+      if (mapper_stick(&M, i, 1, rx, ry))
+        rx = ry = 0;
+    }
+    if (rx || ry || (!playing && (lx || ly)))
       pointer_used = now();
     x += rx;
     y += ry;
     if (!playing) {
-      x += lx * .8f + hx * .45f;
-      y += ly * .8f + hy * .45f;
+      x += lx * .8f + (P.remote ? 0 : hx * .45f);
+      y += ly * .8f + (P.remote ? 0 : hy * .45f);
     }
   }
   if (!x && !y) {
@@ -187,6 +193,14 @@ static int move_pointer(void) {
 }
 
 // ---------- menus or play ----------
+static int remote_key(int b) {  // what a TV remote would send
+  return b == IN_UP      ? KEY_UP
+         : b == IN_DOWN  ? KEY_DOWN
+         : b == IN_LEFT  ? KEY_LEFT
+         : b == IN_RIGHT ? KEY_RIGHT
+         : b == IN_A     ? KEY_SELECT
+                         : 0;
+}
 static void mode(int play, int x, int y, int back_taps) {
   ready_to_tap = back_taps;
   tap_x = x;
@@ -195,6 +209,9 @@ static void mode(int play, int x, int y, int back_taps) {
     playing = play;
     for (int i = 0; i < MAX_PADS; i++)
       mapper_release(&M, i);
+    for (int b = IN_A; b < INPUTS; b++)
+      if (remote_key(b) && virtual_key_down(remote_key(b)))
+        virtual_key(remote_key(b), 0);
     tell("mode %s", play ? "play" : "menu");
   } else if (x < 0)
     return;
@@ -350,7 +367,7 @@ static void log_open(void) {  // straight from logd: the logcat command holds li
     return;
   snprintf(q, sizeof q, "stream lids=0 tail=50000 pid=%d", game);
   if (connect(fd, (struct sockaddr *)&a, sizeof a) < 0 || write(fd, q, strlen(q)) < 0) {
-    tell("error cannot read the game's log");
+    tell("error log");
     close(fd);
     return;
   }
@@ -399,6 +416,13 @@ static void button(int pad, int b, int down) {
     unknown = 0;
     round_on = !playing;
     mode(!playing, -1, -1, 0);
+    return;
+  }
+  int key = P.remote ? remote_key(b) : 0;
+  if (key && (down ? !playing && (b != IN_A || now() - pointer_used > 3000) : virtual_key_down(key))) {
+    virtual_key(key, down);
+    if (!down)
+      look();
     return;
   }
   int clicks = b == IN_A && (!playing || now() - pointer_used < 3000),
@@ -451,7 +475,7 @@ static void take_over(void) {
     since = now();
   if (!told && now() - since > GRAB_MS) {
     told = 1;
-    tell("error another app is using %s", gamepads[missing].name);
+    tell("error busy %s", gamepads[missing].name);
   }
 }
 static void found(int pad) {
@@ -519,7 +543,7 @@ static void find_game(void) {  // the process that shows the game, which may be 
 
 static void enter(void) {
   if (!virtual_open()) {
-    tell("error cannot create the touchscreen: %s", strerror(errno));
+    tell("error touchscreen %s", strerror(errno));
     quit = 1;
     return;
   }
@@ -536,6 +560,10 @@ static void enter(void) {
     playing = round_on = 0;
     tell("mode menu");
     log_open();
+    if (P.start_play && !P.logs) {
+      round_on = 1;
+      mode(1, -1, -1, 0);
+    }
   } else
     look();
 }
@@ -594,9 +622,10 @@ int main(int argc, char **argv) {
   if (!read_profile() || pipe2(picture_pipe, O_CLOEXEC))
     return 1;
   mapper_init(&M, &P, (Sink){NULL, sink_finger, sink_key});
+  gamepad_dead = P.dead;
   gamepads_scan(found);
   if (!virtual_open()) {  // before the game opens: a new touchscreen makes some apps start over
-    tell("error cannot create the touchscreen: %s", strerror(errno));
+    tell("error touchscreen %s", strerror(errno));
     return 1;
   }
   tell("ready");

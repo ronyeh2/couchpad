@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class AdbException(val reason: Reason, cause: Throwable? = null) : IOException(reason.name, cause) {
-    enum class Reason { /** network debugging is off */ OFF, /** not approved on the screen */ REFUSED, /** the connection ended */ LOST }
+    enum class Reason { /** network debugging is off */ OFF, /** not approved on the screen */ REFUSED, /** asked, but Android showed no window to approve it in */ UNSEEN, /** the connection ended */ LOST }
 }
 
 /** A connection to the adb daemon of this device. */

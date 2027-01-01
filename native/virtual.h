@@ -11,5 +11,6 @@ void virtual_lift(void);  // lets go of everything
 void virtual_finger(int finger, int down, int x, int y);
 int virtual_finger_down(int finger);
 void virtual_key(int code, int down);
+int virtual_key_down(int code);
 void virtual_mouse(int dx, int dy);
 void virtual_click(int down);

@@ -69,12 +69,32 @@ class ProfileTest {
         for (n in 1..Profile.MAX_PADS) p = p.bind(A, Action.None, "045e:028e:$n", "Pad $n")
         File("build/profiles").apply { mkdirs() }.resolve("full.conf").writeText(p.text() + (1..Profile.MAX_PROCESSES).joinToString("") { "process p$it\n" }); assertEquals(p, Profile.parse(p.text()))
     }
+    @Test fun optionsAreKept() {
+        val p = Profile.parse(preset); assertEquals("900", p.option("pointer-speed") ?: "900"); assertNull(p.option("menu"))
+        val q = p.with("pointer-speed", "1500").with("menu", "remote").with("players", "one"); assertEquals("1500", q.option("pointer-speed")); assertEquals(q, Profile.parse(q.text()))
+        assertEquals("700", q.with("pointer-speed", "700").option("pointer-speed")); assertEquals(1, q.with("pointer-speed", "700").rules.count { it.startsWith("pointer-speed") }); assertEquals(p.rules.filterNot { it.startsWith("pointer-speed") }, q.with("pointer-speed", null).with("menu", null).with("players", null).rules)
+        File("build/profiles").apply { mkdirs() }.resolve("options.conf").writeText(q.with("start", "play").with("dead-zone", "30").with("back", "ESC").text())
+    }
+    @Test fun joysticksCanBePlacedMovedAndTakenOff() {
+        val p = Profile.empty("a.b").join(Stick(1, Side.LEFT, 300, 800, 150)).join(Stick(2, Side.LEFT, 1500, 800, 150)); assertEquals(2, p.sticks.size); assertEquals(p, Profile.parse(p.text()))
+        val moved = p.join(Stick(1, Side.LEFT, 310, 810, 100)); assertEquals(2, moved.sticks.size); assertTrue(Stick(1, Side.LEFT, 310, 810, 100) in moved.sticks)
+        assertEquals(listOf(Stick(2, Side.LEFT, 1500, 800, 150)), moved.copy(sticks = moved.sticks - Stick(1, Side.LEFT, 310, 810, 100)).sticks)
+        assertEquals(3, p.join(Stick(1, Side.LEFT, 1, 1, 50, solo = true)).sticks.size); File("build/profiles").apply { mkdirs() }.resolve("sticks.conf").writeText(p.join(Stick(1, Side.RIGHT, 1, 1, 50, solo = true)).text())
+    }
+    @Test fun aButtonCanStayPressed() {
+        val p = Profile.empty("a.b").place(1, A, 5, 5).bind(A, Action.Spot("a", stays = true)); assertEquals(Action.Spot("a", true), Profile.parse(p.text()).action(A)); assertEquals(listOf(A), p.buttonsFor("a")); assertNull(p.remove(p.spots[0]).action(A))
+        assertEquals(Action.Spot("a", true), p.place(1, A, 9, 9).action(A)); File("build/profiles").apply { mkdirs() }.resolve("stays.conf").writeText(p.text())
+    }
+    @Test fun buttonsCanComeFromAnotherGame() {
+        val from = Profile.parse(preset).bind(A, Action.None, "pad1", "Pad"); val p = Profile.empty("a.b").with("menu", "remote").buttonsFrom(from)
+        assertEquals("a.b", p.app); assertEquals(from.spots, p.spots); assertEquals(from.standard, p.standard); assertEquals(from.pads, p.pads); assertEquals(listOf("menu remote"), p.rules)
+    }
     @Test fun theOldestGamepadMakesRoom() {
         var p = Profile.empty("a.b"); for (n in 1..Profile.MAX_PADS + 1) p = p.bind(A, Action.None, "pad$n", "Pad $n")
         assertEquals(Profile.MAX_PADS, p.pads.size); assertEquals("pad2", p.pads.first().id); assertEquals("pad${Profile.MAX_PADS + 1}", p.pads.last().id)
     }
     @Test fun badTextIsRefused() {
-        for (t in listOf("", "spot 1 a 1 1", "app x\njump", "app x\nspot 1 a 1", "app x\nbind Q none", "app x\nbind A key Q", "app x\nmapping maybe", "app x\nmenu-when \"open")) assertThrows(t, IllegalArgumentException::class.java) { Profile.parse(t) }
+        for (t in listOf("", "spot 1 a 1 1", "app x\njump", "app x\nspot 1 a 1", "app x\nbind Q none", "app x\nbind A key Q", "app x\nmapping maybe", "app x\nstick 1 up 1 1 1", "app x\nstick 1 left 1 1", "app x\nbind A spot a twice", "app x\nmenu-when \"open")) assertThrows(t, IllegalArgumentException::class.java) { Profile.parse(t) }
     }
 
     private fun store() = Profiles(folder.root) { if (it == game) preset else null }

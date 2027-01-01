@@ -9,8 +9,8 @@ android {
         applicationId = "io.github.ronyeh2.couchpad"
         minSdk = 30
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.4.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     externalNativeBuild { cmake { path = file("../native/CMakeLists.txt") } }
