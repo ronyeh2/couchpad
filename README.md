@@ -16,7 +16,7 @@ the game, the gamepads go back to normal. Games are never changed, and every oth
 - **English and Hebrew**, following the TV or your own choice.
 - **No root**, and no computer.
 
-Drive Ahead! comes ready to play. It switches between its menus and play by itself.
+Drive Ahead! and Drive Ahead! Sports come ready to play. They switch between their menus and play by themselves.
 
 ## What you need
 

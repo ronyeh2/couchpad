@@ -41,4 +41,6 @@ void mapper_detach(Mapper *m, int pad);                            // also frees
 void mapper_solo(Mapper *m, int on);
 int mapper_join(Mapper *m, int pad);          // the player number from 0, taking a free one if needed
 int mapper_player(const Mapper *m, int pad);  // -1 until it has pressed something
+// Tells play from menus when only colours can: 1 play, 0 a menu, -1 not sure yet. menu: the matching menu colour or -1.
+int mapper_screen(int menu, int play, int playing, int *misses);
 Action mapper_action(const Mapper *m, int pad, int input);

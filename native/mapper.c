@@ -215,3 +215,10 @@ void mapper_release(Mapper *m, int pad) {
       if (m->stick[pl][side].pad == pad)
         let_go(m, pl, side);
 }
+int mapper_screen(int menu, int play, int playing, int *misses) {
+  if (menu >= 0 || play) {
+    *misses = 0;
+    return play;
+  }
+  return playing && ++*misses < 4 ? -1 : 0;
+}

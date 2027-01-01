@@ -275,6 +275,19 @@ static void everyone_can_be_player_one(void) {
   mapper_input(&M, 0, IN_A, 0);
   CHECK(touching(5, 5));
 }
+static void tells_play_by_colour(void) {
+  int misses = 0;
+  CHECK(mapper_screen(-1, 1, 0, &misses) == 1);  // the colour of play
+  for (int i = 0; i < 3; i++)
+    CHECK(mapper_screen(-1, 0, 1, &misses) == -1);  // gone for a moment, as after a goal
+  CHECK(mapper_screen(-1, 1, 1, &misses) == 1);
+  for (int i = 0; i < 3; i++)
+    CHECK(mapper_screen(-1, 0, 1, &misses) == -1);
+  CHECK(mapper_screen(-1, 0, 1, &misses) == 0);  // gone for good
+  CHECK(mapper_screen(-1, 0, 0, &misses) == 0);
+  CHECK(mapper_screen(2, 0, 1, &misses) == 0);  // a menu that is known
+  CHECK(mapper_screen(2, 1, 1, &misses) == 1);  // grass of a menu's colour, while the colour of play is there
+}
 static void knows_the_games_processes(void) {
   start("app a.b\nprocess other.name\naway com.home\naway my.app\n");
   CHECK(profile_runs(&P, "a.b"));
@@ -330,6 +343,7 @@ int main(int c, char **v) {
   a_stick_without_joystick_is_free();
   a_toggle_stays_until_pressed_again();
   everyone_can_be_player_one();
+  tells_play_by_colour();
   knows_the_games_processes();
   knows_the_screens_outside_games();
   accepts_a_game_without_mapping();

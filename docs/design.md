@@ -54,7 +54,8 @@ been off screen for 20 seconds. The pause covers ads and sign-in windows. A new 
 two would compete for the gamepads.
 
 **Profiles** (`profile/`, Kotlin). One file per game: where each player's buttons are, which pad button does what, and per-pad overrides.
-Drive Ahead! ships with the app, including rules that follow the game's own log to tell menus from play.
+Drive Ahead! and Drive Ahead! Sports ship with the app. The first follows the game's own log to tell menus from play. The second has
+no dependable log, so the helper looks at the screen every second and a half for the pause button.
 
 **Screens** (`ui/`, Kotlin, plain Android views):
 

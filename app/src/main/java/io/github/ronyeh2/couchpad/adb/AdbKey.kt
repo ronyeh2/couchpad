@@ -9,15 +9,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
-import java.security.interfaces.RSAPrivateCrtKey
+import java.security.MessageDigest
+import java.security.interfaces.RSAPrivateKey
 import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.RSAKeyGenParameterSpec
 import java.util.Base64
 import javax.crypto.Cipher
 
 /** The key this app is approved by. It stays in the app's private storage. */
-class AdbKey private constructor(private val key: RSAPrivateCrtKey) {
+class AdbKey internal constructor(private val key: RSAPrivateKey, val isNew: Boolean = false, /** why a saved key couldn't be used */ val problem: String? = null) {
     val modulus: BigInteger get() = key.modulus
-    val publicKey: String = encode(key.modulus, key.publicExponent) + " couchpad"
+    val publicKey: String = encode(key.modulus, RSAKeyGenParameterSpec.F4) + " couchpad"
+    val fingerprint get() = MessageDigest.getInstance("MD5").digest(Base64.getDecoder().decode(publicKey.substringBefore(' '))).joinToString(":") { "%02X".format(it) }
 
     fun sign(token: ByteArray): ByteArray =
         Cipher.getInstance("RSA/ECB/PKCS1Padding").apply { init(Cipher.ENCRYPT_MODE, key) }.doFinal(SHA1_HEADER + token)
@@ -29,8 +32,8 @@ class AdbKey private constructor(private val key: RSAPrivateCrtKey) {
         fun load(dir: File): AdbKey {
             val file = File(dir, "adbkey")
             val bytes = if (file.exists()) file.readBytes() else null   // one that can't be read now may be readable later, so it isn't replaced
-            val saved = bytes?.let { runCatching { KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(it)) as RSAPrivateCrtKey }.getOrNull() }
-            return AdbKey(saved ?: (KeyPairGenerator.getInstance("RSA").apply { initialize(BYTES * 8) }.generateKeyPair().private as RSAPrivateCrtKey).also { store(file, it.encoded) })
+            var problem: String? = null; val saved = bytes?.let { runCatching { KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(it)) as RSAPrivateKey }.onFailure { e -> problem = "${bytes.size} bytes, $e" }.getOrNull() }
+            return AdbKey(saved ?: (KeyPairGenerator.getInstance("RSA").apply { initialize(RSAKeyGenParameterSpec(BYTES * 8, RSAKeyGenParameterSpec.F4)) }.generateKeyPair().private as RSAPrivateKey).also { store(file, it.encoded) }, isNew = saved == null, problem)
         }
 
         private fun store(file: File, bytes: ByteArray) {

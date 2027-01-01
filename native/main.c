@@ -23,6 +23,7 @@
 
 #define AWAY_MS 20000  // long enough for an ad or a sign-in window
 #define START_MS 60000
+#define LOOK_MS 1500  // between looks at a game that is only told by its colours
 #define GRAB_MS 3000  // a helper that is just ending may still have the gamepads
 
 static long now(void) {
@@ -47,6 +48,7 @@ static void tell(const char *f, ...) {
 
 static Profile P;
 static Mapper M;
+static int by_color;  // the log doesn't tell menus from play, but colours do
 static int active, playing, round_on, ready_to_tap, game;
 static long pointer_used;
 
@@ -277,7 +279,7 @@ static void look_now(int a, int b, int c) {
   (void)a;
   (void)b;
   (void)c;
-  if (!active || !(round_on || unknown) || (!P.colors && !P.solo_x && !P.plays))
+  if (!active || !(round_on || unknown || by_color) || (!P.colors && !P.solo_x && !P.plays))
     return;
   if (taking) {
     again = 1;
@@ -296,6 +298,7 @@ static void look(void) {
 }
 static int last_menu = -1;  // the menu the pointer was already moved for
 static void looked(void) {
+  static int misses;
   Picture r;
   if (read(picture_pipe[0], &r, sizeof r) != sizeof r)
     return;
@@ -308,9 +311,24 @@ static void looked(void) {
     unknown = 0;
     round_on = 1;
   }
-  if (!r.ok || !active || !round_on)
+  if (!r.ok || !active)
     return;
-  mapper_solo(&M, r.solo);
+  if (by_color) {
+    int play = mapper_screen(r.rule, r.play, playing, &misses);
+    if (play < 0)
+      return;
+    round_on = play || r.rule >= 0;
+    if (!round_on) {
+      last_menu = -1;
+      mode(0, -1, -1, 0);
+    }
+  }
+  if (!round_on)
+    return;
+  if (by_color && r.play)
+    r.rule = -1;
+  if (r.rule < 0 || !by_color)
+    mapper_solo(&M, r.solo);
   if (r.rule < 0) {
     last_menu = -1;
     mode(1, -1, -1, 0);
@@ -623,13 +641,14 @@ int main(int argc, char **argv) {
     return 1;
   mapper_init(&M, &P, (Sink){NULL, sink_finger, sink_key});
   gamepad_dead = P.dead;
+  by_color = P.plays && !P.logs;
   gamepads_scan(found);
   if (!virtual_open()) {  // before the game opens: a new touchscreen makes some apps start over
     tell("error touchscreen %s", strerror(errno));
     return 1;
   }
   tell("ready");
-  long next_check = 0, next_scan = now() + 2000, away = now();
+  long next_check = 0, next_scan = now() + 2000, next_look = 0, away = now();
   int seen = 0;
   while (!quit) {
     long t = now();
@@ -645,6 +664,10 @@ int main(int argc, char **argv) {
         leave();
       if (active)
         take_over();
+      if (active && by_color && t >= next_look) {
+        next_look = t + LOOK_MS;
+        look_now(0, 0, 0);
+      }
       if (left && seen)
         virtual_close();
       if (front)

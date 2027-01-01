@@ -52,5 +52,7 @@ Without these lines, pressing both sticks in switches between the pointer and th
   starts. With `back-clicks`, B clicks there instead of sending a key.
 - `menu-when-color` and `play-when-color` react to a colour on the screen. They are checked right after a button or a log line
   that could have changed the screen.
+- With `play-when-color` and no lines for the log, the colours are checked all the time, about every second and a half. Choose
+  something that is on the screen during the whole round, such as the pause button.
 - `look-when` only checks the colours.
 - `solo-when-blue` is for games with another layout for one player: where that place is blue, spots marked `solo` are used.
