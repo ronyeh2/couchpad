@@ -29,7 +29,8 @@ typedef struct {
   Action act[INPUTS];
   PadMap pad[MAX_PADMAPS]; int pads;
   LogRule log[MAX_RULES]; int logs;
-  ColorRule color[MAX_RULES]; int colors;
+  ColorRule color[MAX_RULES]; int colors;       // these mean a menu
+  ColorRule play[MAX_RULES]; int plays;         // these mean a round, for when the log no longer tells
 } Profile;
 
 int profile_parse(Profile *p, const char *text, char *err, int errlen);   // 1 when it is usable

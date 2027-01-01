@@ -25,12 +25,12 @@ static void start(const char *text) {
 
 static void parses_everything(void) {
   start("# comment\napp com.x.y\nlog-tag Unity\npointer-speed 700\nback ESC\nspot 1 left 5 6 # note\nbind L1 spot left\nbind B none\nsolo-when-blue 7 8\n"
-        "play-when \"a b: C\"\nmenu-when \"Quit # 1\" 1389 276 back-clicks\nlook-when \"over!\"\nmenu-when-color 1 2 3 4 5 6 7\nmenu-when-color 1 2 3 4 5\n");
+        "play-when \"a b: C\"\nmenu-when \"Quit # 1\" 1389 276 back-clicks\nlook-when \"over!\"\nmenu-when-color 1 2 3 4 5 6 7\nmenu-when-color 1 2 3 4 5\nplay-when-color 9 8 7 6 5\n");
   CHECK(!strcmp(P.app, "com.x.y")); CHECK(!strcmp(P.tag, "Unity")); CHECK(P.speed == 700); CHECK(P.back == KEY_ESC);
   CHECK(P.spots == 1 && P.spot[0].player == 0 && P.spot[0].x == 5 && P.spot[0].y == 6 && !P.spot[0].solo);
   CHECK(P.act[IN_L1].type == ACT_SPOT); CHECK(P.act[IN_B].type == ACT_NONE); CHECK(P.act[IN_X].type == ACT_UNSET); CHECK(P.solo_x == 7 && P.solo_y == 8);
   CHECK(P.logs == 3); CHECK(P.log[0].type == RULE_PLAY && P.log[0].x == -1); CHECK(!strcmp(P.log[1].text, "Quit # 1") && P.log[1].x == 1389 && P.log[1].back_clicks); CHECK(P.log[2].type == RULE_LOOK);
-  CHECK(P.colors == 2 && P.color[0].px == 6 && P.color[1].px == -1);
+  CHECK(P.plays == 1 && P.play[0].b == 5); CHECK(P.colors == 2 && P.color[0].px == 6 && P.color[1].px == -1);
 }
 static void reports_bad_lines(void) {
   const char *bad[] = {"app x\nspot 1 left\n", "app x\nspot 9 left 1 1\n", "app x\nbind NOPE spot a\n", "app x\nbind A key NOPE\n", "app x\njump\n", "app x\nspot 1 waytoolongspotname 1 1\n"};

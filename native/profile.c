@@ -68,6 +68,10 @@ static int line(Profile *p, char *w[], int n, PadMap **pad) {
     if (n != 2 && (n != 4 || !numbers(w + 2, 2, (int *[]){&r.x, &r.y}))) return 0;
     p->log[p->logs++] = r; return 1;
   }
+  if (!strcmp(c, "play-when-color")) {
+    if (n != 6 || p->plays == MAX_RULES) return 0; ColorRule r = {.px = -1, .py = -1}; if (!numbers(w + 1, 5, (int *[]){&r.x, &r.y, &r.r, &r.g, &r.b})) return 0;
+    p->play[p->plays++] = r; return 1;
+  }
   if (!strcmp(c, "menu-when-color")) {
     if ((n != 6 && n != 8) || p->colors == MAX_RULES) return 0; ColorRule r = {.px = -1, .py = -1};
     if (!numbers(w + 1, n - 1, (int *[]){&r.x, &r.y, &r.r, &r.g, &r.b, &r.px, &r.py})) return 0;

@@ -68,7 +68,7 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
 
     companion object {
         fun empty(app: String) = Profile(app, emptyList(), emptyList(), emptyMap(), emptyList())
-        private val RULES = setOf("log-tag", "pointer-speed", "back", "solo-when-blue", "play-when", "menu-when", "look-when", "menu-when-color")
+        private val RULES = setOf("log-tag", "pointer-speed", "back", "solo-when-blue", "play-when", "menu-when", "look-when", "menu-when-color", "play-when-color")
 
         /** Throws IllegalArgumentException when the text isn't a profile. */
         fun parse(text: String): Profile {

@@ -69,16 +69,17 @@ static void mode(int play, int x, int y, int back_taps) {
   if (play != playing) { playing = play; for (int i = 0; i < MAX_PADS; i++) mapper_release(&M, i); tell("mode %s", play ? "play" : "menu"); } else if (x < 0) return;
   point_at(play ? -1 : x, y);
 }
-typedef struct { int ok, rule, solo; } Picture;
-static int picture_pipe[2], taking, again;
+typedef struct { int ok, rule, solo, play; } Picture;
+static int picture_pipe[2], taking, again, unknown;   // unknown: the log didn't say which screen is up
 static void *take(void *u) {   // pausing and some results don't reach the game's log, so look at the screen itself
-  (void)u; Picture r = {0, -1, 0}; FILE *f = popen("screencap 2>/dev/null", "re"); unsigned h[4] = {0};
+  (void)u; Picture r = {0, -1, 0, 0}; FILE *f = popen("screencap 2>/dev/null", "re"); unsigned h[4] = {0};
   if (f && fread(h, 4, 4, f) == 4 && h[0] && h[0] <= 8192 && h[1] && h[1] <= 8192) {
     size_t n = (size_t)h[0] * h[1] * 4; unsigned char *b = malloc(n);
     if (b && fread(b, 1, n, f) == n) {
       r.ok = 1; long c[3];
       #define COLOR(X, Y) do { c[0] = c[1] = c[2] = 0; int k = 0; for (int j = -6; j <= 6; j += 2) for (int i = -6; i <= 6; i += 2) { long px = (long)(X) * h[0] / SCREEN_W + i, py = (long)(Y) * h[1] / SCREEN_H + j; if (px < 0 || py < 0 || px >= (long)h[0] || py >= (long)h[1]) continue; unsigned char *q = b + (py * h[0] + px) * 4; k++; for (int z = 0; z < 3; z++) c[z] += q[z]; } for (int z = 0; z < 3; z++) c[z] /= k ? k : 1; } while (0)
       for (int i = 0; i < P.colors && r.rule < 0; i++) { ColorRule *q = &P.color[i]; COLOR(q->x, q->y); if (labs(c[0] - q->r) + labs(c[1] - q->g) + labs(c[2] - q->b) < 70) r.rule = i; }
+      for (int i = 0; i < P.plays; i++) { ColorRule *q = &P.play[i]; COLOR(q->x, q->y); if (labs(c[0] - q->r) + labs(c[1] - q->g) + labs(c[2] - q->b) < 90) r.play = 1; }
       if (P.solo_x) { COLOR(P.solo_x, P.solo_y); r.solo = c[2] > c[0] * 2 && c[2] > 50; }
     }
     free(b);
@@ -86,19 +87,21 @@ static void *take(void *u) {   // pausing and some results don't reach the game'
   if (f) pclose(f); (void)!write(picture_pipe[1], &r, sizeof r); return NULL;
 }
 static void look_now(int a, int b, int c) {
-  (void)a; (void)b; (void)c; if (!active || !round_on || (!P.colors && !P.solo_x)) return; if (taking) { again = 1; return; }
+  (void)a; (void)b; (void)c; if (!active || !(round_on || unknown) || (!P.colors && !P.solo_x && !P.plays)) return; if (taking) { again = 1; return; }
   pthread_t t; taking = !pthread_create(&t, NULL, take, NULL); if (taking) pthread_detach(t);
 }
 static void look(void) { static const int ms[] = {200, 700, 1500, 2800, 4200}; cancel(look_now); for (int i = 0; i < 5; i++) after(ms[i], look_now, 0, 0, 0); }
+static int last_menu = -1;   // the menu the pointer was already moved for
 static void looked(void) {
-  static int last; Picture r; if (read(picture_pipe[0], &r, sizeof r) != sizeof r) return; taking = 0; if (again) { again = 0; after(10, look_now, 0, 0, 0); }
+  Picture r; if (read(picture_pipe[0], &r, sizeof r) != sizeof r) return; taking = 0; if (again) { again = 0; after(10, look_now, 0, 0, 0); }
+  if (r.ok && active && unknown && (r.play || r.rule >= 0)) { unknown = 0; round_on = 1; }
   if (!r.ok || !active || !round_on) return; mapper_solo(&M, r.solo);
-  if (r.rule < 0) { mode(1, -1, -1, 0); return; } int same = !playing && last == r.rule; last = r.rule; mode(0, same ? -1 : P.color[r.rule].px, P.color[r.rule].py, 0);
+  if (r.rule < 0) { last_menu = -1; mode(1, -1, -1, 0); return; } int same = last_menu == r.rule; last_menu = r.rule; mode(0, same ? -1 : P.color[r.rule].px, P.color[r.rule].py, 0);
 }
 
 // ---------- the game's log ----------
 static int log_fd = -1, log_of, last_rule = -1; static long catching_up;
-static void follow_rule(int i, int b, int c) { (void)b; (void)c; if (i < 0) i = last_rule; if (i < 0) return; LogRule *r = &P.log[i]; round_on = r->type == RULE_PLAY; mode(round_on, r->x, r->y, r->back_clicks); look(); }
+static void follow_rule(int i, int b, int c) { (void)b; (void)c; if (i < 0) i = last_rule; if (i < 0) { unknown = 1; look(); return; } unknown = 0; LogRule *r = &P.log[i]; round_on = r->type == RULE_PLAY; mode(round_on, r->x, r->y, r->back_clicks); look(); }
 static void log_line(const char *s) { for (int i = 0; i < P.logs; i++) if (strstr(s, P.log[i].text)) { if (P.log[i].type == RULE_LOOK) { if (now() > catching_up) look(); return; } last_rule = i; if (now() > catching_up) follow_rule(i, 0, 0); return; } }
 static void log_open(void) {   // straight from logd: the logcat command holds lines back when it writes to a pipe
   if (log_fd >= 0) close(log_fd); log_fd = -1; if (!P.tag[0] || !P.logs) return; struct sockaddr_un a = {.sun_family = AF_UNIX, .sun_path = "/dev/socket/logdr"}; char q[80];
@@ -117,7 +120,7 @@ static void button(int pad, int b, int down) {
   if (b == BTN_HOME) { if (down) tap_key(KEY_HOMEPAGE); return; }
   if (down && b <= IN_SELECT) mapper_join(&M, pad);
   if (down && ((b == IN_START && g->pressed[IN_SELECT]) || (b == IN_SELECT && g->pressed[IN_START]))) { mapper_release(&M, pad); tell("picture"); return; }
-  if (down && ((b == IN_L3 && g->pressed[IN_R3]) || (b == IN_R3 && g->pressed[IN_L3]))) { round_on = !playing; mode(!playing, -1, -1, 0); return; }
+  if (down && ((b == IN_L3 && g->pressed[IN_R3]) || (b == IN_R3 && g->pressed[IN_L3]))) { unknown = 0; round_on = !playing; mode(!playing, -1, -1, 0); return; }
   int clicks = b == IN_A && (!playing || now() - pointer_used < 3000), steering = playing && !clicks && b != BTN_GO_BACK;
   if (steering || (!down && b < INPUTS && M.pad[pad].held >> b & 1)) mapper_input(&M, pad, b, down);
   if (known < 0 && mapper_player(&M, pad) >= 0) tell("player %d %s", mapper_player(&M, pad) + 1, g->id);
@@ -140,7 +143,7 @@ static int still_open(void) { char b[16]; return game && read_proc(game, "oom_sc
 
 static void enter(void) {
   if (!virtual_open()) { tell("error cannot create the touchscreen: %s", strerror(errno)); quit = 1; return; }
-  active = 1; pointer_used = 0; memset(jobs, 0, sizeof jobs); for (int i = 0; i < MAX_PADS; i++) if (gamepads[i].fd >= 0) { memset(gamepads[i].pressed, 0, sizeof gamepads[i].pressed); if (!gamepad_grab(i, 1)) tell("error cannot take over %s", gamepads[i].name); }
+  active = 1; pointer_used = 0; last_menu = -1; memset(jobs, 0, sizeof jobs); for (int i = 0; i < MAX_PADS; i++) if (gamepads[i].fd >= 0) { memset(gamepads[i].pressed, 0, sizeof gamepads[i].pressed); if (!gamepad_grab(i, 1)) tell("error cannot take over %s", gamepads[i].name); }
   tell("on"); if (log_of != game) { log_of = game; playing = round_on = 0; tell("mode menu"); log_open(); } else look();
 }
 static void leave(void) { for (int i = 0; i < MAX_PADS; i++) { mapper_release(&M, i); gamepad_grab(i, 0); } active = 0; memset(jobs, 0, sizeof jobs); jump_x = -1; virtual_close(); tell("off"); }
