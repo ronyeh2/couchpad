@@ -49,19 +49,19 @@ class MainActivity : Screen() {
         for (id in ids) {
             val app = Games.app(this, id); val profile = Games.profiles(this).get(id)
             val state = when { app == null -> R.string.not_installed; !profile.mapped -> R.string.not_mapped; profile.spots.isEmpty() -> R.string.no_buttons; else -> R.string.ready }
-            tile(grid, id, app?.label ?: id, getString(state), app?.picture, { startActivity(Intent(this, GameActivity::class.java).putExtra("app", id)) }) { startActivity(Intent(this, GameActivity::class.java).putExtra("app", id).putExtra("play", app != null && settings.press == Settings.Press.PLAY)) }
+            tile(grid, id, app?.label ?: id, getString(state), app?.id, { startActivity(Intent(this, GameActivity::class.java).putExtra("app", id)) }) { startActivity(Intent(this, GameActivity::class.java).putExtra("app", id).putExtra("play", app != null && settings.press == Settings.Press.PLAY)) }
         }
         tile(grid, "add", getString(R.string.add_game), "") { startActivity(Intent(this, AddGameActivity::class.java)) }
         tile(grid, "settings", getString(R.string.settings), "") { startActivity(Intent(this, SettingsActivity::class.java)) }
         ((0 until grid.childCount).map { grid.getChildAt(it) }.find { it.tag == focused } ?: grid.getChildAt(0)).focusSoon()
     }
 
-    private fun tile(grid: GridLayout, id: String, title: String, detail: String, picture: android.graphics.drawable.Drawable? = null, hold: (() -> Unit)? = null, open: () -> Unit) {
-        val columns = Settings(this).size.columns; val width = (864 - 12 * columns) / columns
+    private fun tile(grid: GridLayout, id: String, title: String, detail: String, app: String? = null, hold: (() -> Unit)? = null, open: () -> Unit) {
+        val columns = Settings(this).size.columns; val width = (864 - 12 * columns) / columns; val art = app?.let { Games.art(this, it, dp(width - 24), dp(width * 84 / 204)) }
         grid.addView(LinearLayout(this).apply {
             tag = id; orientation = LinearLayout.VERTICAL; background = panel(); alwaysFocusable(); setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { open() }; if (hold != null) setOnLongClickListener { hold(); true }
             onFocusChangeListener = View.OnFocusChangeListener { _, has -> if (has) focused = id }
-            addView(if (picture != null) ImageView(context).apply { setImageDrawable(picture); scaleType = ImageView.ScaleType.FIT_CENTER } else if (id == "add") label("+", 40f, R.color.quiet).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_GRAVITY } else ImageView(context).apply { setImageResource(if (id == "setup") R.drawable.ic_pad else R.drawable.ic_gear); setColorFilter(getColor(R.color.quiet)); setPadding(0, dp(18), 0, dp(18)) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(width * 84 / 204)))
+            addView(if (art != null) ImageView(context).apply { setImageBitmap(art); scaleType = ImageView.ScaleType.FIT_CENTER } else if (id == "add") label("+", 40f, R.color.quiet).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_GRAVITY } else ImageView(context).apply { setImageResource(if (id == "setup") R.drawable.ic_pad else R.drawable.ic_gear); setColorFilter(getColor(R.color.quiet)); setPadding(0, dp(18), 0, dp(18)) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(width * 84 / 204)))
             addView(label(title, 16f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }); addView(label(detail, 13f, R.color.quiet).apply { maxLines = 1 })
         }, GridLayout.LayoutParams().apply { this.width = dp(width); height = WRAP_CONTENT; setMargins(0, 0, dp(12), dp(12)) })
     }

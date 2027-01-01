@@ -14,6 +14,9 @@ class App : Application() {
         Thread.setDefaultUncaughtExceptionHandler { thread, e -> journal.add("crashed\n" + Log.getStackTraceString(e)); system?.uncaughtException(thread, e) }
     }
 
+    /** A game has opened, and may need all the memory there is. */
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= TRIM_MEMORY_UI_HIDDEN) Runtime.getRuntime().gc() }
+
     companion object {
         private lateinit var journal: Journal
         fun note(text: String) { Log.i("CouchPad", Journal.anonymous(text)); journal.add(text) }

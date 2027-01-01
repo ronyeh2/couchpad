@@ -55,7 +55,7 @@ class SessionService : Service() {
                 report(State.Connecting); before?.over?.await(HELPER_MS + 500, TimeUnit.MILLISECONDS); before = null   // two helpers would fight over the gamepads
                 val stream = Device.connect(this@SessionService) { App.note("asking for approval"); report(State.NeedsApproval) }.open("exec:" + Device.helper(this@SessionService) + " session")
                 helper = stream; if (ended) { stream.close(); return@thread }
-                stream.output.write(Games.profiles(this@SessionService).get(app).forHelper(Games.processes(this@SessionService, app), Games.outside(this@SessionService)).toByteArray())
+                stream.output.write(Games.profiles(this@SessionService).get(app).forHelper(Games.processes(this@SessionService, app), Games.outside(this@SessionService), Games.hasPreset(this@SessionService, app)).toByteArray())
                 stream.input.bufferedReader().forEachLine { line -> if (!ended) hear(line) }
                 if (!ended) main.post { stopped() }
             } catch (e: AdbException) { if (!ended) fail(when (e.reason) { AdbException.Reason.OFF -> R.string.failed_off; AdbException.Reason.REFUSED -> R.string.failed_refused; AdbException.Reason.UNSEEN -> R.string.failed_unseen; AdbException.Reason.LOST -> R.string.failed_lost }, setup = e.reason != AdbException.Reason.LOST)
@@ -86,7 +86,7 @@ class SessionService : Service() {
             if (tries > 0 && resources.configuration.touchscreen == Configuration.TOUCHSCREEN_NOTOUCH && packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) { main.postDelayed({ open(tries - 1) }, 50); return }
             App.note("opening $app"); if (Games.open(this@SessionService, app)) { report(State.Playing(app)); remind() } else { fail(Games.notOpened(this@SessionService, app), openAnyway = false); end() }
         }
-        private fun remind() { if (Settings(this@SessionService).reminder == Settings.Reminder.ON && Games.profiles(this@SessionService).get(app).rules.none { it.startsWith("play-when") }) tell(getString(R.string.reminder_text)) }
+        private fun remind() { if (Settings(this@SessionService).reminder == Settings.Reminder.ON && Games.profiles(this@SessionService).get(app).rules.none { it.startsWith("play-when") }) tell(listOfNotNull(getString(R.string.reminder_text), getString(R.string.picture_hint).takeIf { Games.takesPictures(this@SessionService, app) }).joinToString(" ")) }
         private fun fail(message: Int, detail: String = "", setup: Boolean = false, openAnyway: Boolean = true) { App.note("failed: " + resources.getResourceEntryName(message) + " " + detail); report(State.Failed(app, getString(message, detail), setup, openAnyway)) }
         private fun tell(text: String) = Toast.makeText(this@SessionService, text, Toast.LENGTH_LONG).show()
 

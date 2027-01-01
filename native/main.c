@@ -21,6 +21,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#define APP "io.github.ronyeh2.couchpad"
 #define AWAY_MS 20000  // long enough for an ad or a sign-in window
 #define START_MS 60000
 #define LOOK_MS 1500  // between looks at a game that is only told by its colours
@@ -43,7 +44,7 @@ static void tell(const char *f, ...) {
   va_end(a);
   putchar('\n');
   if (fflush(stdout))
-    quit = 1;
+    clearerr(stdout);  // nobody listens any more, which the input tells too
 }
 
 static Profile P;
@@ -414,6 +415,18 @@ static void log_read(void) {
 }
 
 // ---------- buttons ----------
+#define HOLD_MS 1000
+#define PICTURE_MS 6000  // taking one and opening the editor; until then, more would pile up
+static void picture(int pad, int b, int c) {
+  (void)b;
+  (void)c;
+  static long last;
+  const unsigned char *p = gamepads[pad].pressed;
+  if (!active || !p[IN_SELECT] || !p[IN_START] || (last && now() - last < PICTURE_MS))
+    return;
+  last = now();
+  tell("picture");
+}
 static void button(int pad, int b, int down) {
   Gamepad *g = &gamepads[pad];
   if (!active || !g->grabbed)  // until it is taken over, the game gets its buttons
@@ -425,9 +438,10 @@ static void button(int pad, int b, int down) {
   }
   if (down && b <= IN_SELECT)
     mapper_join(&M, pad);
-  if (down && ((b == IN_START && g->pressed[IN_SELECT]) || (b == IN_SELECT && g->pressed[IN_START]))) {
+  if (down && !P.no_picture && ((b == IN_START && g->pressed[IN_SELECT]) || (b == IN_SELECT && g->pressed[IN_START]))) {
     mapper_release(&M, pad);
-    tell("picture");
+    cancel(picture);
+    after(HOLD_MS, picture, pad, 0, 0);
     return;
   }
   if (down && ((b == IN_L3 && g->pressed[IN_R3]) || (b == IN_R3 && g->pressed[IN_L3]))) {
@@ -597,6 +611,60 @@ static void leave(void) {
   tell("off");
 }
 
+// ---------- without the app ----------
+static void *still_wanted(void *u) {  // forced to stop or removed, it takes the mapping with it
+  (void)u;
+  for (int tries = 0; tries < 3; tries++) {
+    sleep(1);  // while it's being updated, Android doesn't know it
+    char l[400];
+    int known = 0;
+    FILE *f = popen("dumpsys package " APP " 2>/dev/null", "re");
+    while (f && fgets(l, sizeof l, f)) {
+      if (!strstr(l, "User 0:"))
+        continue;
+      known |= !!strstr(l, " stopped=false");
+      if (strstr(l, " stopped=true"))
+        quit = 1;
+    }
+    if (f)
+      pclose(f);
+    if (known || quit)
+      return NULL;
+  }
+  quit = 1;
+  return NULL;
+}
+static void go_on_alone(void) {  // Android ends the app when memory runs out, but the game goes on
+  pthread_t t;
+  if (pthread_create(&t, NULL, still_wanted, NULL)) {
+    quit = 1;
+    return;
+  }
+  pthread_detach(t);
+  int nowhere = open("/dev/null", O_RDWR | O_CLOEXEC);
+  for (int i = 0; i < 3 && nowhere >= 0; i++)
+    dup2(nowhere, i);
+}
+static int others(const char *name, int sig) {  // helpers that went on alone
+  DIR *d = opendir("/proc");
+  struct dirent *e;
+  int n = 0;
+  while (d && (e = readdir(d))) {
+    char b[PROCESS_LEN] = "";
+    int pid = atoi(e->d_name);
+    if (pid <= 0 || pid == getpid() || !read_proc(pid, "cmdline", b, sizeof b - 1))
+      continue;
+    const char *end = strrchr(b, '/');
+    if (!strcmp(end ? end + 1 : b, name) && !strcmp(b + strlen(b) + 1, "session")) {
+      n++;
+      kill(pid, sig);
+    }
+  }
+  if (d)
+    closedir(d);
+  return n;
+}
+
 static int read_profile(void) {
   size_t n = 0, size = 65536;
   char *b = malloc(size), err[200];
@@ -636,9 +704,12 @@ int main(int argc, char **argv) {
   signal(SIGPIPE, SIG_IGN);
   signal(SIGINT, on_signal);
   signal(SIGTERM, on_signal);
-  signal(SIGHUP, on_signal);
+  signal(SIGHUP, SIG_IGN);
   if (!read_profile() || pipe2(picture_pipe, O_CLOEXEC))
     return 1;
+  const char *name = strrchr(argv[0], '/');
+  for (int i = 0; i < 25 && others(name ? name + 1 : argv[0], i ? 0 : SIGTERM); i++)
+    usleep(100000);
   mapper_init(&M, &P, (Sink){NULL, sink_finger, sink_key});
   gamepad_dead = P.dead;
   by_color = P.plays && !P.logs;
@@ -649,7 +720,7 @@ int main(int argc, char **argv) {
   }
   tell("ready");
   long next_check = 0, next_scan = now() + 2000, next_look = 0, away = now();
-  int seen = 0;
+  int seen = 0, alone = 0;
   while (!quit) {
     long t = now();
     if (t >= next_check) {
@@ -701,15 +772,20 @@ int main(int argc, char **argv) {
       wait = 0;
     struct pollfd f[MAX_PADS + 3];
     int n = 0;
-    f[n++] = (struct pollfd){0, POLLIN, 0};
+    f[n++] = (struct pollfd){alone ? -1 : 0, POLLIN, 0};
     f[n++] = (struct pollfd){picture_pipe[0], POLLIN, 0};
     f[n++] = (struct pollfd){log_fd, POLLIN, 0};
     for (int i = 0; i < MAX_PADS; i++)
       f[n++] = (struct pollfd){gamepads[i].fd, POLLIN, 0};
     if (poll(f, n, (int)wait) <= 0)
       continue;
-    if (f[0].revents)
-      break;
+    if (f[0].revents) {
+      char b[16];
+      if (read(0, b, sizeof b) > 0 || !seen)  // told to stop
+        break;
+      alone = 1;
+      go_on_alone();
+    }
     if (f[1].revents)
       looked();
     if (f[2].revents)

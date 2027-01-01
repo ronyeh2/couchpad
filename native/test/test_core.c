@@ -197,7 +197,8 @@ static void never_too_many_fingers(void) {
   CHECK(count() == 4);
 }
 static void reads_the_options(void) {
-  start("app x\nstart play\nmenu remote\ndead-zone 30\nplayers one\nstick 1 left 300 800 150\nstick 1 right 1600 800 "
+  start("app x\nstart play\nmenu remote\ndead-zone 30\nplayers one\npicture off\nstick 1 left 300 800 150\nstick 1 "
+        "right 1600 800 "
         "120 solo\nspot 1 a 1 1\nbind A spot a toggle\nbind B spot a\n");
   CHECK(P.start_play && P.remote && P.together);
   CHECK(P.dead > .29f && P.dead < .31f);

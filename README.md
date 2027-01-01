@@ -16,7 +16,8 @@ the game, the gamepads go back to normal. Games are never changed, and every oth
 - **English and Hebrew**, following the TV or your own choice.
 - **No root**, and no computer.
 
-Drive Ahead! and Drive Ahead! Sports come ready to play. They switch between their menus and play by themselves.
+Drive Ahead!, Drive Ahead! Sports, PinOut and Stickman Dismounting come ready to play. They switch between their menus and play by
+themselves. So does Stickman Party: the left stick walks, and the right stick shows the pointer.
 
 ## What you need
 
@@ -29,7 +30,7 @@ allow the ones you know. CouchPad connects to the TV it runs on and to nothing e
 ## Map a game
 
 1. Choose **Add game** and pick the game.
-2. Choose **Play**. Go to where the game's buttons are on the screen, then hold **Select** and press **Start**.
+2. Choose **Play**. Go to where the game's buttons are on the screen, then hold **Select** and **Start** for a second.
 3. The picture opens. Move the marker onto a button, press **A**, then press the gamepad button for it. For an on-screen
    joystick, move the stick instead. **L1** and **R1** change the player.
 4. Press **B**, and play. In games you mapped yourself, press both sticks in to switch between the pointer and your buttons.
@@ -46,7 +47,7 @@ allow the ones you know. CouchPad connects to the TV it runs on and to nothing e
 | B | your mapping | back |
 | L1 R1, L2 R2 | your mapping | scroll sideways, scroll up and down |
 | Both sticks pressed in | switch to the pointer | switch to your mapping |
-| Select + Start | take a picture for editing | take a picture for editing |
+| Select + Start, held for a second | take a picture for editing; off for ready-made games | the same |
 | Home, volume, media keys | as usual | as usual |
 
 ## Options

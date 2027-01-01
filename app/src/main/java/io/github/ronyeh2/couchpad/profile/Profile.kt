@@ -80,8 +80,9 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
     }
 
     /** What the helper reads: the profile, the names of the game's processes, and those of the screens that mean the game has been left. */
-    fun forHelper(processes: List<String>, away: List<String>) = buildString {
-        append(text()); processes.distinct().filter { it != app && !it.startsWith("$app:") }.take(MAX_PROCESSES).forEach { appendLine("process $it") }
+    /** [ready]: its mapping came with CouchPad, so taking pictures for editing is off unless it was asked for. */
+    fun forHelper(processes: List<String>, away: List<String>, ready: Boolean = false) = buildString {
+        append((if (ready && option("picture") == null) with("picture", "off") else this@Profile).text()); processes.distinct().filter { it != app && !it.startsWith("$app:") }.take(MAX_PROCESSES).forEach { appendLine("process $it") }
         away.distinct().take(MAX_PROCESSES).forEach { appendLine("away $it") }; appendLine("end")
     }
 
@@ -90,7 +91,7 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
         const val MAX_PADS = 32
         const val MAX_PROCESSES = 16
         fun empty(app: String) = Profile(app, emptyList(), emptyList(), emptyMap(), emptyList())
-        private val RULES = setOf("log-tag", "pointer-speed", "back", "start", "menu", "dead-zone", "players", "solo-when-blue", "play-when", "menu-when", "look-when", "menu-when-color", "play-when-color")
+        private val RULES = setOf("log-tag", "pointer-speed", "back", "start", "menu", "dead-zone", "players", "picture", "solo-when-blue", "play-when", "menu-when", "look-when", "menu-when-color", "play-when-color")
 
         /** Throws IllegalArgumentException when the text isn't a profile. */
         fun parse(text: String): Profile {

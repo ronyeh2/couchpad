@@ -40,7 +40,7 @@ class GameActivity : Screen() {
 
     private fun show(s: State) {
         val profile = Games.profiles(this).get(app)
-        val hints = if (!profile.mapped || Games.launchIntent(this, app) == null) "" else listOfNotNull(getString(R.string.switch_hint).takeIf { profile.rules.none { it.startsWith("play-when") } }, getString(R.string.picture_hint)).joinToString("\n")
+        val hints = if (!profile.mapped || Games.launchIntent(this, app) == null) "" else listOfNotNull(getString(R.string.switch_hint).takeIf { profile.rules.none { it.startsWith("play-when") } }, getString(R.string.picture_hint).takeIf { Games.takesPictures(this, app) }).joinToString("\n")
         status.text = when {
             s is State.Playing && s.app == app -> getString(R.string.playing)
             s is State.Failed && s.app == app -> { if (s !== told) { told = s; explain(s) }; s.text }

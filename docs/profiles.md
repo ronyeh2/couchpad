@@ -12,6 +12,7 @@ Positions are on a 1920 x 1080 screen, whatever the real size is. `#` starts a c
     bind <INPUT> spot <name> [toggle] | key <KEY> | none
     pad <id> <name...>                 following bind lines apply to this gamepad only
     start menu|play                    menu pointer|remote      dead-zone <1-60>      players each|one
+    picture hold|off
     solo-when-blue <x> <y>
     play-when|menu-when|look-when "<text>" [x y] [back-clicks]
     menu-when-color <x> <y> <r> <g> <b> [x y]
@@ -42,6 +43,8 @@ The first value is used when the line isn't there.
 - `dead-zone 18`: how far a stick moves before it counts, in percent.
 - `players each` or `one`: whether every gamepad is another player.
 - `pointer-speed 900`: in pixels a second.
+- `picture hold` or `off`: whether Select and Start, held for a second, take a picture for editing. Off is the first value for games
+  whose mapping comes with CouchPad.
 
 ## Telling menus from play
 

@@ -6,7 +6,10 @@ import java.io.File
 class Profiles(private val dir: File, private val preset: (String) -> String?) {
     private fun file(app: String) = File(dir, "$app.conf")
     fun all(): List<String> = dir.listFiles { f -> f.name.endsWith(".conf") }.orEmpty().map { it.name.removeSuffix(".conf") }.sorted()
-    fun get(app: String): Profile = read(app) { file(app).readText() } ?: read(app) { preset(app) ?: "" } ?: Profile.empty(app)
+    fun get(app: String): Profile {
+        val saved = read(app) { file(app).readText() }; if (saved != null && saved != Profile.empty(app)) return saved
+        return read(app) { preset(app) ?: "" } ?: Profile.empty(app)   // also for a game that was added before its preset existed
+    }
     private fun read(app: String, text: () -> String) = runCatching { Profile.parse(text()) }.getOrNull()?.takeIf { it.app == app }
     fun save(p: Profile) { dir.mkdirs(); val new = File(dir, "${p.app}.new"); new.writeText(p.text()); new.renameTo(file(p.app)) }
     fun remove(app: String) { file(app).delete() }

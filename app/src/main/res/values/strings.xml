@@ -30,7 +30,7 @@
     <string name="cancel">Cancel</string>
     <string name="players">The first gamepad to press a button is player 1, the next is player 2.</string>
     <string name="switch_hint">In this game, press both sticks in to switch between the pointer and your buttons.</string>
-    <string name="picture_hint">To take a picture for editing, hold Select and press Start in the game.</string>
+    <string name="picture_hint">Hold Select and Start for a second in the game to take a picture for editing.</string>
     <string name="opening">Opening %1$s</string>
     <string name="connecting">Getting the gamepads ready…</string>
     <string name="approve">Choose Allow in the window on the screen.</string>
@@ -67,7 +67,7 @@
     <string name="move">Move</string>
     <string name="add_button">Add another gamepad button</string>
     <string name="take_off">Take off the screen</string>
-    <string name="no_picture">No picture yet. Play the game, and when its buttons are on the screen, hold Select and press Start.</string>
+    <string name="no_picture">No picture yet. Play the game, and when its buttons are on the screen, hold Select and Start for a second.</string>
 
     <string name="pads_help">Choose a gamepad to give it its own buttons for this game.</string>
     <string name="pads_none">No gamepads found. Connect one, then press a button on it.</string>
@@ -130,7 +130,7 @@
     <string name="reminder">Show the shortcuts when a game opens</string>
     <string name="on">On</string>
     <string name="off">Off</string>
-    <string name="reminder_text">Both sticks pressed in: pointer or buttons. Select + Start: picture for editing.</string>
+    <string name="reminder_text">Both sticks pressed in: pointer or buttons.</string>
     <string name="version">CouchPad %1$s</string>
     <string name="start_with">When the game opens, start with</string>
     <string name="start_pointer">The pointer</string>
@@ -169,4 +169,8 @@
     <string name="smaller">Smaller</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_hebrew" translatable="false">עברית</string>
+    <string name="no_picture_off">No picture yet. This game\'s mapping is ready-made, so Select + Start is off. You can turn it on under Options.</string>
+    <string name="shortcut" translatable="false">Select + Start</string>
+    <string name="shortcut_hold">Held for a second: a picture for editing</string>
+    <string name="shortcut_off">Nothing special</string>
 </resources>

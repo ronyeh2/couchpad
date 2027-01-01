@@ -97,11 +97,23 @@ class ProfileTest {
         for (t in listOf("", "spot 1 a 1 1", "app x\njump", "app x\nspot 1 a 1", "app x\nbind Q none", "app x\nbind A key Q", "app x\nmapping maybe", "app x\nstick 1 up 1 1 1", "app x\nstick 1 left 1 1", "app x\nbind A spot a twice", "app x\nmenu-when \"open")) assertThrows(t, IllegalArgumentException::class.java) { Profile.parse(t) }
     }
 
+    /** Select + Start is for making a mapping, so a game with a ready one doesn't need it. */
+    @Test fun theEditingShortcutIsOffForReadyGames() {
+        val p = Profile.empty("a.b"); assertTrue("picture off" in p.forHelper(emptyList(), emptyList(), ready = true).lines()); assertFalse("picture" in p.forHelper(emptyList(), emptyList(), ready = false))
+        val on = p.with("picture", "hold").forHelper(emptyList(), emptyList(), ready = true); assertTrue("picture hold" in on.lines()); assertFalse("picture off" in on)
+    }
+
     private fun store() = Profiles(folder.root) { if (it == game) preset else null }
     @Test fun savedProfilesComeBack() {
         store().save(Profile.empty("a.b").place(1, X, 1, 2)); assertEquals(listOf("a.b"), store().all()); assertEquals(1, store().get("a.b").spots.size); store().remove("a.b"); assertTrue(store().all().isEmpty())
     }
     @Test fun aNewGameStartsFromItsPreset() { assertEquals(Profile.parse(preset), store().get(game)); assertEquals(Profile.empty("c.d"), store().get("c.d")) }
+    /** Someone added the game before CouchPad had a mapping for it. */
+    @Test fun anUntouchedGameGetsALaterPreset() {
+        store().save(Profile.empty(game)); assertEquals(Profile.parse(preset), store().get(game))
+        store().save(Profile.empty(game).copy(mapped = false)); assertFalse(store().get(game).mapped)
+        val own = Profile.empty(game).place(1, X, 1, 2); store().save(own); assertEquals(own, store().get(game))
+    }
     @Test fun aDamagedFileFallsBack() {
         store().save(Profile.parse(preset)); store().save(Profile.empty("a.b")); File(folder.root, "$game.conf").writeText("app \u0000\u0001"); File(folder.root, "a.b.conf").writeText("")
         assertEquals(Profile.parse(preset), store().get(game)); assertEquals(Profile.empty("a.b"), store().get("a.b"))

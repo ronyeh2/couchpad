@@ -3,8 +3,8 @@ package io.github.ronyeh2.couchpad.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
@@ -33,6 +33,7 @@ class EditActivity : Screen() {
     private lateinit var profile: Profile
     private lateinit var places: List<Place>
     private lateinit var picture: PictureView
+    private var pressedHere = false
     private var place = 0
     private val padId get() = intent.getStringExtra("padId")
     private val padName get() = intent.getStringExtra("padName") ?: ""
@@ -46,7 +47,9 @@ class EditActivity : Screen() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved); val app = intent.getStringExtra("app") ?: return finish(); profile = Games.profiles(this).get(app)
         places = listOf(Place(1, false)) + listOf(Place(1, true)).filter { profile.hasSolo } + (2..4).map { Place(it, false) }
-        picture = PictureView(this, runCatching { BitmapFactory.decodeFile(Games.picture(this, app).path) }.getOrNull()); setContentView(FrameLayout(this).apply { addView(picture) }); show()
+        picture = PictureView(this, getString(if (Games.takesPictures(this, app)) R.string.no_picture else R.string.no_picture_off), runCatching {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(Games.picture(this, app))) { decoder, image, _ -> decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; decoder.setTargetSampleSize((image.size.width + 1919) / 1920) }   // a 4K picture takes 33 MB
+        }.getOrNull()); setContentView(FrameLayout(this).apply { addView(picture) }); show()
     }
     override fun onPause() { super.onPause(); stopWaiting(); dx = 0f; dy = 0f; keyX = 0; keyY = 0 }
 
@@ -94,7 +97,8 @@ class EditActivity : Screen() {
         when (k) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { keyX = if (!down) 0 else if (k == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1; run(); return true }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { keyY = if (!down) 0 else if (k == KeyEvent.KEYCODE_DPAD_UP) -1 else 1; run(); return true }
-            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (!down) press(); return true }   // on release, so that the press itself isn't taken for the button to map
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (down) pressedHere = true else if (pressedHere) { pressedHere = false; press() }; return true }   // on release, so that the press itself isn't taken for the button to map
+            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT -> return true   // may still be held from taking the picture, and Android would turn Start into OK
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> { if (down && e.repeatCount == 0 && moving == null && movingStick == null) { place = (place + if (k == KeyEvent.KEYCODE_BUTTON_L1) places.size - 1 else 1) % places.size; show() }; return true }
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> { if (!down) { if (moving != null || movingStick != null) { moving = null; movingStick = null; show() } else finish() }; return true }
         }
@@ -115,7 +119,7 @@ class EditActivity : Screen() {
     }
 
     /** The picture with the buttons on it. Positions are on a 1920 x 1080 screen. */
-    private class PictureView(context: Context, private val picture: Bitmap?) : View(context) {
+    private class PictureView(context: Context, private val none: String, private val picture: Bitmap?) : View(context) {
         var markers: List<Pair<Spot, String>> = emptyList(); var sticks: List<Pair<Stick, String>> = emptyList(); var moving: String? = null; var movingRadius = 0; var help = ""; var waiting = false; var x0 = 960f; var y0 = 540f
         private val night = context.getColor(R.color.night); private val cream = context.getColor(R.color.cream); private val accent = context.accent()
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }; private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cream; textAlign = Paint.Align.CENTER }
@@ -124,7 +128,7 @@ class EditActivity : Screen() {
         fun nearStick(): Stick? = sticks.map { it.first }.minByOrNull { hypot(it.x - x0, it.y - y0) }?.takeIf { hypot(it.x - x0, it.y - y0) < 60 }
         override fun onDraw(c: Canvas) {
             c.save(); c.scale(width / 1920f, height / 1080f); c.drawColor(night); if (picture != null) c.drawBitmap(picture, null, whole, image)
-            if (picture == null) { text.textSize = 34f; lines(c, context.getString(R.string.no_picture), 960f, 480f, 1100f) }
+            if (picture == null) { text.textSize = 34f; lines(c, none, 960f, 480f, 1100f) }
             val near = if (moving == null) near() else null; val stick = if (moving == null && near == null) nearStick() else null
             for ((s, name) in sticks) { ring(c, s.x.toFloat(), s.y.toFloat(), s.radius, if (s == stick) accent else cream); marker(c, s.x.toFloat(), s.y.toFloat(), name, if (s == stick) accent else cream) }; if (movingRadius > 0) ring(c, x0, y0, movingRadius, accent)
             for ((s, name) in markers) marker(c, s.x.toFloat(), s.y.toFloat(), name, if (s == near) accent else cream); moving?.let { marker(c, x0, y0, it, accent) }

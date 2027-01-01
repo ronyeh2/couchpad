@@ -10,7 +10,7 @@
 Needs the Android SDK with emulator, platform-tools, an android-34 android-tv image, build-tools and a platform, and JDK 17.
 Everything it makes is in build/emulator. It only talks to its own emulator, never to another device.
 """
-import base64, glob, json, os, re, socket, struct, subprocess, sys, time
+import base64, glob, json, os, re, socket, struct, subprocess, sys, time, zlib
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); WORK = ROOT + "/build/emulator"
@@ -126,11 +126,25 @@ def test_removed():
 def test_killed():
     """The helper disappears in the middle of a game."""
     profile("test.plain", BUTTON); play("test.plain"); sh("pkill -9 -f 'libcouchpad.so session'"); time.sleep(1.5); PADS.press(1, "dy"); check("the app gets the gamepad back", count("plain key") >= 1 and count("FATAL") == 0, log())
+def test_lowmemory():
+    """Android ends CouchPad in the middle of a game, to free memory."""
+    def die(): sh(f"run-as {APP} kill -9 $(pidof {APP})"); time.sleep(3); sh("logcat -c")
+    def mapped(): PADS.press(1, "x"); return "300,800" in log("TESTAPP") and count("plain key") == 0
+    profile("test.plain", "start play\n" + BUTTON); play("test.plain"); die(); check("the gamepads stay mapped", sh(f"pidof {APP}").strip() == "" and mapped() and helpers() == 1, log())
+    play("test.plain"); sh("logcat -c"); check("Play again: mapped by one new helper", mapped() and helpers() == 1, f"{helpers()} helpers, {log()}")
+    adb("install", "-r", ROOT + "/app/build/outputs/apk/debug/app-debug.apk"); time.sleep(6); sh("logcat -c"); check("an update doesn't interrupt the game", mapped() and helpers() == 1, f"{helpers()} helpers, {log()}")
+    key(HOME); time.sleep(22); check("it ends by itself after the game", helpers() == 0, helpers())
+def test_shortcut():
+    """Select and Start together take a picture for editing, but not by accident."""
+    def both(seconds): [PADS.set(1, b, 1) for b in ("select", "start")]; time.sleep(seconds); [PADS.set(1, b, 0) for b in ("select", "start")]; time.sleep(.4)
+    profile("test.plain", "start play\n" + BUTTON); play("test.plain"); [both(.15) for _ in range(4)]; time.sleep(1.5); check("short presses do nothing", count("^picture$") == 0 and "test.plain/" in screen(), log())
+    both(1.3); both(1.3); time.sleep(3); check("holding both opens one editor", count("^picture$") == 1 and "EditActivity" in screen(), log()); key(BACK); time.sleep(1); check("B closes it", "GameActivity" in screen(), screen())
+    profile("test.plain", "start play\npicture off\n" + BUTTON); play("test.plain"); both(1.5); time.sleep(1); check("it can be switched off", count("^picture$") == 0 and "test.plain/" in screen(), log())
 def test_independent():
     """Opened apps don't depend on CouchPad."""
     profile("test.plain", BUTTON); play("test.plain"); pid = sh("pidof test.plain").strip(); check("its parent is Android's zygote", sh(f"ps -o PPID= -p {pid}").strip() in sh("pidof zygote64 zygote").split())
     key(HOME); time.sleep(1.5); page_again(); key(OK); time.sleep(3); check("a running app is resumed", count("plain created") == 0 and "test.plain" in screen(), log()); key(BACK); time.sleep(1); check("Back leads to CouchPad", APP in screen(), screen())
-    play("test.plain"); pid = sh("pidof test.plain").strip(); sh(f"am force-stop {APP}"); time.sleep(2); check("it stays when CouchPad is stopped", "test.plain" in screen() and sh("pidof test.plain").strip() == pid and helpers() == 0, screen())
+    play("test.plain"); pid = sh("pidof test.plain").strip(); sh(f"am force-stop {APP}"); until(lambda: helpers() == 0, 6); check("it stays when CouchPad is stopped", "test.plain" in screen() and sh("pidof test.plain").strip() == pid and helpers() == 0, screen())
 def test_home():
     """Leaving for the home screen and another app."""
     profile("test.plain", BUTTON); play("test.plain"); key(HOME); time.sleep(2); check("the touchscreen is gone at home", "CouchPad" not in sh("getevent -pl 2>/dev/null")); sh("logcat -c; am force-stop test.process; am start -n test.process/test.app.Main"); time.sleep(22); check("the next app isn't started over when the session ends", count("process created") == 1, log()); check("no helper left", helpers() == 0)
@@ -168,6 +182,14 @@ def test_memory():
     def views(): sh(f"run-as {APP} kill -10 $(pidof {APP})"); time.sleep(1.5); m = sh(f"dumpsys meminfo {APP}"); return tuple(int(re.search(k + r":\s+(\d+)", m)[1]) for k in ("Activities", "Views"))
     profile("test.plain", BUTTON); page("test.plain"); walk = lambda: [(key(DOWN, DOWN, OK), time.sleep(.3), key(BACK, DOWN, OK), time.sleep(.3), key(BACK, UP, UP, UP)) for _ in range(6)]
     walk(); a = views(); walk(); b = views(); check("no screens are left behind", b <= a, f"activities and views {a}, then {b}")
+def test_pictures():
+    """An app with a very large icon, 16 MB in memory."""
+    sh(f"input keyevent {HOME}; am force-stop {APP}; am start -n {APP}/.ui.MainActivity"); time.sleep(3); check("it draws without the graphics chip, whose driver takes 50 MB on a Shield", sh(f"ps -T -p $(pidof {APP}) | grep -c RenderThread").strip() == "0")
+    def used(screen): sh(f"input keyevent {HOME}; am force-stop {APP}; am start -n {APP}/.ui.MainActivity"); time.sleep(2); [key(k) for k in screen]; time.sleep(3); return int(re.search(r"Native Heap:\s+(\d+)", sh(f"dumpsys meminfo {APP}"))[1]) / 1024
+    profile("test.plain"); sh(f"run-as {APP} rm -f files/profiles/test.heavy.conf"); before = used(()); add = used((RIGHT, OK)); check("adding a game doesn't keep the icons of all apps", "AddGame" in screen() and add - before < 4, f"{before:.1f} MB, then {add:.1f} MB")
+    profile("test.heavy"); after = used(()); check("the list keeps a small copy", after - before < 4, f"{before:.1f} MB, then {after:.1f} MB"); sh(f"run-as {APP} rm -f files/profiles/test.heavy.conf")
+    adb("push", WORK + "/apps/res/drawable-nodpi/icon.png", "/data/local/tmp/picture.png"); sh(f"chmod 644 /data/local/tmp/picture.png; run-as {APP} mkdir -p files/pictures; run-as {APP} cp /data/local/tmp/picture.png files/pictures/test.plain.png; rm /data/local/tmp/picture.png")
+    sh(f"input keyevent {HOME}; am force-stop {APP}; am start -n {APP}/.ui.OpenEditor --es edit test.plain"); time.sleep(5); edit = int(re.search(r"Native Heap:\s+(\d+)", sh(f"dumpsys meminfo {APP}"))[1]) / 1024; check("a picture larger than the screen is shrunk for editing", "EditActivity" in screen() and edit - before < 11, f"{before:.1f} MB, then {edit:.1f} MB"); sh(f"run-as {APP} rm -f files/pictures/test.plain.png")
 TESTS = {n[5:]: f for n, f in list(globals().items()) if n.startswith("test_")}; TESTS["unanswered"] = TESTS.pop("unanswered")   # last, because it restarts the emulator
 
 def ask_as_another_device():
@@ -189,10 +211,12 @@ def build_apps():
     d = WORK + "/apps"; os.makedirs(d + "/classes", exist_ok=True); platform = sorted(glob.glob(SDK + "/platforms/android-*/android.jar"))[-1]; java = os.environ.get("JAVA_HOME", ""); bin_ = java + "/bin/" if java else ""
     run(bin_ + "javac", "-nowarn", "--release", "11", "-cp", platform, "-d", d + "/classes", ROOT + "/tools/testapp/Main.java", stderr=subprocess.DEVNULL); run(sdk("d8"), "--min-api", "30", "--lib", platform, "--output", d, *glob.glob(d + "/classes/test/app/*.class"))
     if not os.path.exists(d + "/key"): run(bin_ + "keytool", "-genkeypair", "-keystore", d + "/key", "-storepass", "testtest", "-keypass", "testtest", "-alias", "t", "-keyalg", "RSA", "-validity", "9999", "-dname", "CN=test", stderr=subprocess.DEVNULL)
+    side = 2048; line = lambda y: b"\0" + bytes(v for x in range(side) for v in (x & 255, y & 255, 90, 255)); part = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
+    os.makedirs(d + "/res/drawable-nodpi", exist_ok=True); open(d + "/res/drawable-nodpi/icon.png", "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">2I5B", side, side, 8, 6, 0, 0, 0)) + part(b"IDAT", zlib.compress(b"".join(map(line, range(side))), 1)) + part(b"IEND", b"")); run(sdk("aapt2"), "compile", "--dir", d + "/res", "-o", d + "/res.zip")
     private = '<permission android:name="test.PRIVATE" android:protectionLevel="signature"/>'; sees = f'<queries><package android:name="{APP}"/></queries><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>'
-    for name, app, act, more in (("plain", "", "", ""), ("process", "", 'android:process=":game"', ""), ("renamed", 'android:process="another.name"', "", ""), ("private", "", 'android:permission="test.PRIVATE"', private), ("removed", "", "", ""), ("snoop", "", "", sees)):
+    for name, app, act, more in (("plain", "", "", ""), ("process", "", 'android:process=":game"', ""), ("renamed", 'android:process="another.name"', "", ""), ("private", "", 'android:permission="test.PRIVATE"', private), ("removed", "", "", ""), ("snoop", "", "", sees), ("heavy", 'android:icon="@drawable/icon"', "", "")):
         open(d + "/AndroidManifest.xml", "w").write(f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="test.{name}" android:versionCode="1" android:versionName="1"><uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34"/>{more}<application android:label="Test {name}" {app}><activity android:name="test.app.Main" android:exported="true" {act}><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>')
-        raw = f"{d}/{name}.raw"; run(sdk("aapt2"), "link", "-o", raw, "-I", platform, "--manifest", d + "/AndroidManifest.xml"); run("zip", "-q", "-j", raw, d + "/classes.dex"); run(sdk("zipalign"), "-f", "4", raw, f"{d}/{name}.apk"); os.remove(raw); run(sdk("apksigner"), "sign", "--ks", d + "/key", "--ks-pass", "pass:testtest", f"{d}/{name}.apk")
+        raw = f"{d}/{name}.raw"; run(sdk("aapt2"), "link", "-o", raw, "-I", platform, "--manifest", d + "/AndroidManifest.xml", *([d + "/res.zip"] if name == "heavy" else [])); run("zip", "-q", "-j", raw, d + "/classes.dex"); run(sdk("zipalign"), "-f", "4", raw, f"{d}/{name}.apk"); os.remove(raw); run(sdk("apksigner"), "sign", "--ks", d + "/key", "--ks-pass", "pass:testtest", f"{d}/{name}.apk")
 def start():
     os.makedirs(WORK + "/avd", exist_ok=True); manager = sorted(glob.glob(SDK + "/cmdline-tools/*/bin/avdmanager"))[-1]
     if not os.path.exists(WORK + "/avd/couchpad_tv.avd"):
@@ -214,7 +238,7 @@ def setup_approval():
 def setup():
     run(ROOT + "/gradlew", "-q", "assembleDebug", cwd=ROOT); build_apps(); r = adb("install", "-r", ROOT + "/app/build/outputs/apk/debug/app-debug.apk")
     if r.returncode: sys.exit(r.stdout + r.stderr)
-    for n in ("plain", "process", "renamed", "private", "snoop"): install(n)
+    for n in ("plain", "process", "renamed", "private", "snoop", "heavy"): install(n)
     fresh(); print("ready" if setup_approval() else "CouchPad wasn't approved, on screen: " + screen())
 def test(names):
     global PADS; PADS = Pads()

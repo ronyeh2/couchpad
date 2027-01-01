@@ -73,7 +73,7 @@ no dependable log, so the helper looks at the screen every second and a half for
 - Play mode: pad buttons press the mapped spots and keys. Left and right, and up and down, are pairs where the latest press wins.
 - Pointer mode, for menus: D-pad and sticks move the pointer, A clicks, B goes back, the shoulder buttons scroll.
 - Games with rules switch by themselves. For other games L3+R3 switches.
-- Select+Start takes the picture used for editing.
+- Select+Start, held for a second, takes the picture used for editing. Games with a ready mapping have it off.
 - Home, volume and media keys on a gamepad always reach Android.
 - A game is recognised by its processes: the ones named after the app, and the ones its screens are declared to run in.
 - The virtual touchscreen exists before the game opens, and goes away once the home screen or CouchPad is up. On devices with a

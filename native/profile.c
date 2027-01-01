@@ -182,6 +182,8 @@ static int line(Profile *p, char *w[], int n, PadMap **pad) {
     return n == 2 && either(w[1], "menu", "play", &p->start_play);
   if (!strcmp(c, "menu"))
     return n == 2 && either(w[1], "pointer", "remote", &p->remote);
+  if (!strcmp(c, "picture"))
+    return n == 2 && either(w[1], "hold", "off", &p->no_picture);
   if (!strcmp(c, "players"))
     return n == 2 && either(w[1], "each", "one", &p->together);
   if (!strcmp(c, "dead-zone")) {

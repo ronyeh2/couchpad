@@ -29,7 +29,7 @@
     <string name="cancel">ביטול</string>
     <string name="players">הבקר הראשון שלוחצים בו על כפתור הוא שחקן 1, והבא אחריו הוא שחקן 2.</string>
     <string name="switch_hint">במשחק הזה, לחיצה על שני הסטיקים יחד עוברת בין הסמן לכפתורים הממופים.</string>
-    <string name="picture_hint">כדי לצלם תמונה לעריכה, יש להחזיק את Select וללחוץ על Start בתוך המשחק.</string>
+    <string name="picture_hint">כדי לצלם תמונה לעריכה, יש להחזיק את Select ו-Start יחד במשך שנייה בתוך המשחק.</string>
     <string name="opening">פותחים את ⁨%1$s⁩</string>
     <string name="connecting">מכינים את הבקרים…</string>
     <string name="approve">יש לבחור “יש אישור” בחלון שעל המסך.</string>
@@ -63,7 +63,7 @@
     <string name="move">הזזה</string>
     <string name="add_button">הוספת כפתור נוסף בבקר</string>
     <string name="take_off">הסרה מהמסך</string>
-    <string name="no_picture">עדיין אין תמונה. יש להתחיל לשחק, וכשהכפתורים של המשחק על המסך, להחזיק את Select וללחוץ על Start.</string>
+    <string name="no_picture">עדיין אין תמונה. יש להתחיל לשחק, וכשהכפתורים של המשחק על המסך, להחזיק את Select ו-Start יחד במשך שנייה.</string>
     <string name="pads_help">בחירה בבקר נותנת לו כפתורים משלו במשחק הזה.</string>
     <string name="pads_none">לא נמצאו בקרים. יש לחבר בקר וללחוץ בו על כפתור.</string>
     <string name="standard_mapping">כפתורים רגילים</string>
@@ -120,7 +120,7 @@
     <string name="reminder">הצגת הקיצורים כשמשחק נפתח</string>
     <string name="on">פועל</string>
     <string name="off">כבוי</string>
-    <string name="reminder_text">לחיצה על שני הסטיקים: סמן או כפתורים. Select + Start: תמונה לעריכה.</string>
+    <string name="reminder_text">לחיצה על שני הסטיקים: סמן או כפתורים.</string>
     <string name="version">גרסה ⁨%1$s⁩ של CouchPad</string>
     <string name="start_with">כשהמשחק נפתח, מתחילים עם</string>
     <string name="start_pointer">הסמן</string>
@@ -157,4 +157,7 @@
     <string name="stick_one_way">לא, כפתור עבור: ⁨%1$s⁩</string>
     <string name="bigger">הגדלה</string>
     <string name="smaller">הקטנה</string>
+    <string name="no_picture_off">עדיין אין תמונה. למשחק הזה יש מיפוי מובנה, ולכן Select + Start כבוי. אפשר להפעיל אותו באפשרויות.</string>
+    <string name="shortcut_hold">החזקה של שנייה: תמונה לעריכה</string>
+    <string name="shortcut_off">ללא פעולה מיוחדת</string>
 </resources>

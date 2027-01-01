@@ -46,7 +46,8 @@ What the emulator tests cover:
 Not covered, so try them by hand on a TV: a real controller, Android 11 (the NVIDIA Shield), and a real game. For the included
 Drive Ahead! mapping: start it from CouchPad, accept its terms by moving the pointer, drive with the D-pad, the stick, L1/R1 and
 L2/R2, pause with B, and play Local Two Player with two gamepads. For Drive Ahead! Sports: Versus with two gamepads and against the
-computer, a goal in between, and the end of a match.
+computer, a goal in between, and the end of a match. For Stickman Dismounting: both lists, a pause, and a run to its end. For PinOut:
+both flippers and a pause; its end screen and later stages haven't been seen with a gamepad yet.
 
 ## When something goes wrong
 
@@ -74,14 +75,18 @@ Look at what the helper does without the app: `adb shell <folder of base.apk>/li
   stop and waits for it.
 - Android 11 reads a saved RSA key back as a plain `RSAPrivateKey`, without its public exponent. Expecting the full type made a new key
   at every start there, so the approval never lasted. The log says which key a login used.
+- CouchPad draws without the graphics chip: on a Shield, its driver keeps about 50 MB in every app that uses it. An emulator doesn't
+  show that, so measure memory on a real TV: `adb shell dumpsys meminfo io.github.ronyeh2.couchpad`.
+- A large ad can use up the Shield's 3 GB. Android then ends CouchPad's app, although it has a notification. The helper goes on alone
+  until the game is left, and ends earlier only if the app was forced to stop or removed. `tools/emulator.py test lowmemory` covers it.
 - Android shows one debugging approval at a time and silently skips the next (`adbd_auth: prompt currently pending, skipping`).
 - A new touchscreen is a configuration change only on devices with the touchscreen feature. The emulator has it, the Shield doesn't.
 - The Shield's switch for network debugging is its own setting, and survives restarts. `adb_enabled` reads 0 there.
 - The Shield's menus don't translate "Network debugging", so the Hebrew texts keep it in English.
 - In Hebrew, a line that starts with a Latin word needs a right-to-left mark, and names need isolates. `TranslationTest` checks both.
 - `logcat` holds lines back when its output is a pipe, so the helper reads from logd itself.
-- Unity games hang in the emulator with Vulkan. `tools/emulator.py` turns it off. Drive Ahead! Sports stays blank with the computer's
-  graphics; it needs the emulator started with `-gpu swiftshader_indirect`.
+- Unity games hang in the emulator with Vulkan. `tools/emulator.py` turns it off. Drive Ahead! Sports and PinOut stay blank with the computer's
+  graphics; they need the emulator started with `-gpu swiftshader_indirect`.
 - The approval window is mirrored in Hebrew: Allow is on the right.
 
 ## Adding a text

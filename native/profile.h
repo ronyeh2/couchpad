@@ -74,6 +74,7 @@ typedef struct {
   Stick stick[MAX_STICKS];
   int sticks;
   int start_play, remote, together;  // options: start with the buttons, D-pad as a remote in menus, one player
+  int no_picture;                    // Select and Start together do nothing special
   float dead;                        // how far a stick moves before it counts
   Action act[INPUTS];
   PadMap pad[MAX_PADMAPS];
