@@ -18,6 +18,7 @@
     <string name="gamepads">Gamepads</string>
     <string name="remove_game">Remove from CouchPad</string>
     <string name="remove_question">Remove %1$s and its mapping from CouchPad? The game itself stays installed.</string>
+    <string name="remove_missing">Remove %1$s and its mapping from CouchPad?</string>
     <string name="remove">Remove</string>
     <string name="cancel">Cancel</string>
     <string name="players">The first gamepad to press a button is player 1, the next is player 2.</string>

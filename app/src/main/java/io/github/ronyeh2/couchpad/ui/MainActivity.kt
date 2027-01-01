@@ -23,8 +23,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(saved: Bundle?) { super.onCreate(saved); if (saved == null) openEditor(intent) }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openEditor(intent) }
-    /** The session asks for this after taking a picture. */
-    private fun openEditor(intent: Intent) { intent.getStringExtra("edit")?.takeIf { it in Games.profiles(this).all() }?.let { startActivity(Intent(this, EditActivity::class.java).putExtra("app", it)) } }
+    /** The session asks for this after taking a picture. Closing the editor leads to the game's own page. */
+    private fun openEditor(intent: Intent) { intent.getStringExtra("edit")?.takeIf { it in Games.profiles(this).all() }?.let { startActivities(arrayOf(Intent(this, GameActivity::class.java).putExtra("app", it), Intent(this, EditActivity::class.java).putExtra("app", it))) } }
 
     override fun onResume() {
         super.onResume(); show()

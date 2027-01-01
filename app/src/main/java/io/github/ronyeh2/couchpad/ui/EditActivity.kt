@@ -1,5 +1,6 @@
 package io.github.ronyeh2.couchpad.ui
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
@@ -24,6 +25,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Puts gamepad buttons onto a picture of the game. */
+@SuppressLint("GestureBackNavigation")   // the manifest keeps Back a key, which the editor needs to tell apart from B
 class EditActivity : Activity() {
     private data class Place(val player: Int, val solo: Boolean)
     private lateinit var profile: Profile
@@ -100,10 +102,10 @@ class EditActivity : Activity() {
         var markers: List<Pair<Spot, String>> = emptyList(); var moving: String? = null; var help = ""; var waiting = false; var x0 = 960f; var y0 = 540f
         private val night = context.getColor(R.color.night); private val cream = context.getColor(R.color.cream); private val orange = context.getColor(R.color.orange)
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }; private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cream; textAlign = Paint.Align.CENTER }
-        private val image = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val image = Paint(Paint.FILTER_BITMAP_FLAG); private val whole = RectF(0f, 0f, 1920f, 1080f)
         fun near(): Spot? = markers.map { it.first }.minByOrNull { hypot(it.x - x0, it.y - y0) }?.takeIf { hypot(it.x - x0, it.y - y0) < 60 }
         override fun onDraw(c: Canvas) {
-            c.save(); c.scale(width / 1920f, height / 1080f); c.drawColor(night); if (picture != null) c.drawBitmap(picture, null, RectF(0f, 0f, 1920f, 1080f), image)
+            c.save(); c.scale(width / 1920f, height / 1080f); c.drawColor(night); if (picture != null) c.drawBitmap(picture, null, whole, image)
             if (picture == null) { text.textSize = 34f; lines(c, context.getString(R.string.no_picture), 960f, 480f, 1100f) }
             val near = if (moving == null) near() else null; for ((s, name) in markers) marker(c, s.x.toFloat(), s.y.toFloat(), name, if (s == near) orange else cream); moving?.let { marker(c, x0, y0, it, orange) }
             if (moving == null && near == null) { for ((w, color) in listOf(9f to night, 4f to orange)) { line.strokeWidth = w; line.color = color; c.drawCircle(x0, y0, 30f, line); c.drawLine(x0 - 52, y0, x0 - 14, y0, line); c.drawLine(x0 + 14, y0, x0 + 52, y0, line); c.drawLine(x0, y0 - 52, x0, y0 - 14, line); c.drawLine(x0, y0 + 14, x0, y0 + 52, line) } }

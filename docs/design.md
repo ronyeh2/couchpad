@@ -1,0 +1,81 @@
+# CouchPad design
+
+CouchPad is an Android TV app for playing touch-only games with gamepads. It holds a list of your games.
+Starting a game from CouchPad maps the gamepads to that game's on-screen buttons, and only while that game is open.
+
+## Why
+
+Many Android games have no gamepad support, and a TV has no touchscreen. The mappers that exist are made for phones.
+Of the ones checked in January 2027, none gave two gamepads separate players on Android 11, which is what the NVIDIA Shield runs.
+
+## Goals
+
+- Register any installed game, each with its own mapping.
+- Several gamepads at once, one player each. The first pad to press a button is player 1.
+- Any gamepad can have its own mapping for a game, which overrides the game's standard one.
+- Mapping works only for a game started from CouchPad, and ends when you leave it. Every other app gets the gamepads untouched.
+- No computer needed after the first setup, including after a restart.
+- Drive Ahead! works out of the box.
+
+## Non-goals
+
+- Macros, turbo, aim help or anything else that plays for you.
+- Changing, patching or bundling games.
+- On-screen joysticks, swipes as buttons, and gyro. Possible later; the first version maps buttons to taps and holds.
+
+## Constraints
+
+- Android 11 or newer, no root.
+- Reading gamepads and creating a virtual touchscreen needs the rights of the adb shell user. An app does not have them.
+- It must be usable with a gamepad or a TV remote, at 1920 x 1080.
+
+## Approaches
+
+How the helper gets its rights:
+
+1. **The app connects to the device's own network debugging (chosen).** One approval on the TV, then it works by itself.
+   Needs network debugging to stay on.
+2. Shizuku. Well known, but it is a second app to install, and it has to be started again after each restart.
+3. A script on a computer. Works today, but needs the computer after every restart.
+
+An accessibility service was ruled out: it can hold only one touch at a time, so a second player would cut off the first.
+
+## Parts
+
+**Helper** (`native/`, C). Takes over the gamepads while the game is on screen and drives a virtual touchscreen, pointer and
+keyboard. It reads its instructions from standard input and reports what happens on standard output. It exits when the
+connection closes, so nothing is left running. Parsing and mapping are separate from device access, so they can be tested on a computer.
+
+**Connection** (`adb/`, Kotlin). A small adb client that talks to `127.0.0.1:5555` and keeps its key in the app's private storage.
+
+**Session** (`session/`, Kotlin). A foreground service that starts the helper, starts the game, and ends when the game closes or has
+been off screen for 20 seconds. The pause covers ads and sign-in windows.
+
+**Profiles** (`profile/`, Kotlin). One file per game: where each player's buttons are, which pad button does what, and per-pad overrides.
+Drive Ahead! ships with the app, including rules that follow the game's own log to tell menus from play.
+
+**Screens** (`ui/`, Kotlin, plain Android views):
+
+- Games: a tile per game, and Add game.
+- Game: Play, Edit buttons, Pads, Remove.
+- Edit buttons: a picture of the game. Pick a player and a button name, move a marker onto the on-screen button, then press the pad button for it.
+- Pads: connected and remembered pads. Each uses the standard mapping or its own.
+- Setup: shown until the connection is approved.
+
+## Behaviour
+
+- Play mode: pad buttons press the mapped spots and keys. Left and right, and up and down, are pairs where the latest press wins.
+- Pointer mode, for menus: D-pad and sticks move the pointer, A clicks, B goes back, the shoulder buttons scroll.
+- Games with rules switch by themselves. For other games L3+R3 switches.
+- Select+Start takes the picture used for editing.
+- The Home button always goes home.
+
+## Safety
+
+- Network debugging lets approved devices control the TV. CouchPad only connects to the TV itself. The setup screen says what turning it on means.
+- The key never leaves the app's private storage. Backups are off.
+- CouchPad has internet permission only because Android requires it for the local connection. It contacts nothing else.
+
+## Left to the builder
+
+Look of the screens, file format details, and names inside the code.

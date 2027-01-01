@@ -24,7 +24,7 @@ class GameActivity : Activity() {
             page.addView(row(getString(R.string.play)) { SessionService.start(this, app); show(SessionService.state) })
             page.addView(row(getString(R.string.edit_buttons)) { open(EditActivity::class.java) }); page.addView(row(getString(R.string.button_list)) { open(ButtonsActivity::class.java) }); page.addView(row(getString(R.string.gamepads)) { open(PadsActivity::class.java) })
         }
-        page.addView(row(getString(R.string.remove_game)) { choose(null, getString(R.string.remove_question, name), listOf(getString(R.string.cancel) to {}, getString(R.string.remove) to { Games.profiles(this).remove(app); Games.picture(this, app).delete(); finish() })) })
+        page.addView(row(getString(R.string.remove_game)) { choose(null, getString(if (installed) R.string.remove_question else R.string.remove_missing, name), listOf(getString(R.string.cancel) to {}, getString(R.string.remove) to { Games.profiles(this).remove(app); Games.picture(this, app).delete(); finish() })) })
         status = label("", 15f, R.color.quiet).apply { setPadding(0, dp(12), 0, 0) }; page.addView(status); page.getChildAt(0).focusSoon()
         SessionService.listener = ::show; show(SessionService.state)
     }
@@ -32,7 +32,7 @@ class GameActivity : Activity() {
     override fun onPause() { super.onPause(); SessionService.listener = null }
 
     private fun show(s: State) {
-        val hints = listOfNotNull(getString(R.string.switch_hint).takeIf { Games.profiles(this).get(app).rules.none { it.startsWith("play-when") } }, getString(R.string.picture_hint)).joinToString("\n")
+        val hints = if (Games.launchIntent(this, app) == null) "" else listOfNotNull(getString(R.string.switch_hint).takeIf { Games.profiles(this).get(app).rules.none { it.startsWith("play-when") } }, getString(R.string.picture_hint)).joinToString("\n")
         status.text = when (s) {
             State.Idle -> hints; State.Connecting -> getString(R.string.connecting); State.NeedsApproval -> getString(R.string.approve); is State.Playing -> getString(R.string.playing)
             is State.Failed -> when (s.reason) { AdbException.Reason.OFF -> getString(R.string.failed_off); AdbException.Reason.REFUSED -> getString(R.string.failed_refused); AdbException.Reason.LOST -> getString(R.string.failed_lost); null -> getString(R.string.failed_helper, s.text) }
