@@ -97,6 +97,12 @@ class ProfileTest {
         for (t in listOf("", "spot 1 a 1 1", "app x\njump", "app x\nspot 1 a 1", "app x\nbind Q none", "app x\nbind A key Q", "app x\nmapping maybe", "app x\nstick 1 up 1 1 1", "app x\nstick 1 left 1 1", "app x\nbind A spot a twice", "app x\nmenu-when \"open")) assertThrows(t, IllegalArgumentException::class.java) { Profile.parse(t) }
     }
 
+    @Test fun aButtonCanBeTheMouseButton() { val p = Profile.parse("app a.b\nbind L2 click\n"); assertEquals(Action.Click, p.action(L2)); assertEquals(p, Profile.parse(p.text())) }
+    /** Nobody changed it, so a better mapping in the next version replaces it. */
+    @Test fun anUnchangedReadyMappingIsReplacedByANewerOne() {
+        store().run { save(get(game)) }; val newer = preset + "\nbind L2 click\n"; assertEquals(listOf(game), store().all()); assertEquals(Profile.parse(newer), Profiles(folder.root) { newer }.get(game))
+        store().save(store().get(game).bind(X, Action.None)); assertEquals(Action.None, Profiles(folder.root) { newer }.get(game).action(X))
+    }
     /** Select + Start is for making a mapping, so a game with a ready one doesn't need it. */
     @Test fun theEditingShortcutIsOffForReadyGames() {
         val p = Profile.empty("a.b"); assertTrue("picture off" in p.forHelper(emptyList(), emptyList(), ready = true).lines()); assertFalse("picture" in p.forHelper(emptyList(), emptyList(), ready = false))

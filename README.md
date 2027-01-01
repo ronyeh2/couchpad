@@ -17,7 +17,7 @@ the game, the gamepads go back to normal. Games are never changed, and every oth
 - **No root**, and no computer.
 
 Drive Ahead!, Drive Ahead! Sports, PinOut and Stickman Dismounting come ready to play. They switch between their menus and play by
-themselves. So does Stickman Party: the left stick walks, and the right stick shows the pointer.
+themselves. So does Stickman Party: the left stick walks, the right stick shows the pointer, and with L2 held it drags the board.
 
 ## What you need
 

@@ -140,6 +140,16 @@ def test_shortcut():
     profile("test.plain", "start play\n" + BUTTON); play("test.plain"); [both(.15) for _ in range(4)]; time.sleep(1.5); check("short presses do nothing", count("^picture$") == 0 and "test.plain/" in screen(), log())
     both(1.3); both(1.3); time.sleep(3); check("holding both opens one editor", count("^picture$") == 1 and "EditActivity" in screen(), log()); key(BACK); time.sleep(1); check("B closes it", "GameActivity" in screen(), screen())
     profile("test.plain", "start play\npicture off\n" + BUTTON); play("test.plain"); both(1.5); time.sleep(1); check("it can be switched off", count("^picture$") == 0 and "test.plain/" in screen(), log())
+def test_drag():
+    """A button that is the mouse button: held, it drags with the right stick."""
+    dev = lambda: re.search(r"(/dev/input/event\d+)\s+name:\s+\"CouchPad pointer\"", sh("getevent -pl 2>/dev/null"))[1]
+    profile("test.plain", "start play\nbind L1 click\n" + BUTTON); play("test.plain"); q = subprocess.Popen(["adb", "-s", DEVICE, "shell", "getevent -lq " + dev()], stdout=subprocess.PIPE, text=True); time.sleep(.6)
+    PADS.set(1, "l1", 1); time.sleep(.2); PADS.press(1, "rx", 30000, .5); PADS.set(1, "l1", 0); time.sleep(.3); q.kill(); got = []
+    for w in (l.split() for l in q.stdout.read().splitlines()):
+        what = w[2] if w[1].startswith("BTN") else "move" if w[1].startswith("REL") else ""
+        if what and got[-1:] != [what]: got.append(what)
+    check("pressed, moved, let go", got == ["DOWN", "move", "UP"], got)
+    sh("logcat -c"); PADS.press(1, "x"); check("the other buttons still work", "300,800" in log("TESTAPP"), log())
 def test_independent():
     """Opened apps don't depend on CouchPad."""
     profile("test.plain", BUTTON); play("test.plain"); pid = sh("pidof test.plain").strip(); check("its parent is Android's zygote", sh(f"ps -o PPID= -p {pid}").strip() in sh("pidof zygote64 zygote").split())

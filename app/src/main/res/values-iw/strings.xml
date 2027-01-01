@@ -160,4 +160,5 @@
     <string name="no_picture_off">עדיין אין תמונה. למשחק הזה יש מיפוי מובנה, ולכן Select + Start כבוי. אפשר להפעיל אותו באפשרויות.</string>
     <string name="shortcut_hold">החזקה של שנייה: תמונה לעריכה</string>
     <string name="shortcut_off">ללא פעולה מיוחדת</string>
+    <string name="does_click">קליק במקום של הסמן, והחזקה גוררת</string>
 </resources>

@@ -11,6 +11,7 @@ class Profiles(private val dir: File, private val preset: (String) -> String?) {
         return read(app) { preset(app) ?: "" } ?: Profile.empty(app)   // also for a game that was added before its preset existed
     }
     private fun read(app: String, text: () -> String) = runCatching { Profile.parse(text()) }.getOrNull()?.takeIf { it.app == app }
-    fun save(p: Profile) { dir.mkdirs(); val new = File(dir, "${p.app}.new"); new.writeText(p.text()); new.renameTo(file(p.app)) }
+    /** One that is just as it came is saved empty, so that it gets what a later version brings. */
+    fun save(p: Profile) { dir.mkdirs(); val new = File(dir, "${p.app}.new"); new.writeText((if (p == read(p.app) { preset(p.app) ?: "" }) Profile.empty(p.app) else p).text()); new.renameTo(file(p.app)) }
     fun remove(app: String) { file(app).delete() }
 }

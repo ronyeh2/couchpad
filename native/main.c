@@ -450,6 +450,16 @@ static void button(int pad, int b, int down) {
     mode(!playing, -1, -1, 0);
     return;
   }
+  static int clicker;  // the button that holds the pointer's button down
+  int self = pad * INPUTS + b + 1;
+  if (b < INPUTS && (down ? playing && mapper_action(&M, pad, b).type == ACT_CLICK : clicker == self)) {
+    clicker = down ? self : 0;
+    pointer_used = now();
+    virtual_click(down);
+    if (!down)
+      look();
+    return;
+  }
   int key = P.remote ? remote_key(b) : 0;
   if (key && (down ? !playing && (b != IN_A || now() - pointer_used > 3000) : virtual_key_down(key))) {
     virtual_key(key, down);

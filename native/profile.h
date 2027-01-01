@@ -34,7 +34,7 @@ enum input {
   IN_STICK_RIGHT,
   INPUTS
 };
-enum action_type { ACT_UNSET, ACT_NONE, ACT_SPOT, ACT_KEY };
+enum action_type { ACT_UNSET, ACT_NONE, ACT_SPOT, ACT_KEY, ACT_CLICK };
 typedef struct {
   enum action_type type;
   int arg, toggle;

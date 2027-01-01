@@ -9,7 +9,7 @@ Positions are on a 1920 x 1080 screen, whatever the real size is. `#` starts a c
     mapping off                        CouchPad opens the game and leaves the gamepads to it
     spot <player> <name> <x> <y> [solo]
     stick <player> left|right <x> <y> <radius> [solo]
-    bind <INPUT> spot <name> [toggle] | key <KEY> | none
+    bind <INPUT> spot <name> [toggle] | key <KEY> | click | none
     pad <id> <name...>                 following bind lines apply to this gamepad only
     start menu|play                    menu pointer|remote      dead-zone <1-60>      players each|one
     picture hold|off
@@ -24,7 +24,7 @@ Positions are on a 1920 x 1080 screen, whatever the real size is. `#` starts a c
 `KEY` is one of ESC SPACE ENTER BACK TAB.
 
 - `spot` says where a player's on-screen button is. Players are 1 to 4. Names are up to 15 characters.
-- `bind` says what a gamepad button does: hold a spot, send a key, or nothing. With `toggle`, the spot stays pressed until the
+- `bind` says what a gamepad button does: hold a spot, send a key, click at the pointer, or nothing. Held, `click` drags. With `toggle`, the spot stays pressed until the
   button is pressed again.
 - `stick` is an on-screen joystick for one of the gamepad's sticks: its centre, and how far it moves.
 - `left` and `right` are a pair, and so are `up` and `down`: the latest press wins.

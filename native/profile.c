@@ -156,6 +156,8 @@ static int line(Profile *p, char *w[], int n, PadMap **pad) {
     Action a = {.type = ACT_UNSET};
     if (n == 3 && !strcmp(w[2], "none"))
       a.type = ACT_NONE;
+    else if (n == 3 && !strcmp(w[2], "click"))
+      a.type = ACT_CLICK;
     else if ((n == 4 || (n == 5 && !strcmp(w[4], "toggle"))) && !strcmp(w[2], "spot") &&
              (a.arg = name_index(p, w[3])) >= 0) {
       a.type = ACT_SPOT;

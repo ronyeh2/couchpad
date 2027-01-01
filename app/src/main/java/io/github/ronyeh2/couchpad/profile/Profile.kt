@@ -15,6 +15,8 @@ sealed interface Action {
     data class Spot(val name: String, val stays: Boolean = false) : Action
     data class Key(val name: String) : Action
     data object None : Action
+    /** The mouse button, at the pointer. Held, it drags. */
+    data object Click : Action
     companion object { val KEYS = listOf("SPACE", "ENTER", "ESC", "BACK", "TAB") }
 }
 
@@ -75,7 +77,7 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
         appendLine("app $app"); if (!mapped) appendLine("mapping off"); rules.forEach { appendLine(it) }
         spots.forEach { appendLine("spot ${it.player} ${it.name} ${it.x} ${it.y}${if (it.solo) " solo" else ""}") }
         sticks.forEach { appendLine("stick ${it.player} ${it.side.name.lowercase()} ${it.x} ${it.y} ${it.radius}${if (it.solo) " solo" else ""}") }
-        fun binds(m: Map<Button, Action>) = m.toSortedMap().forEach { (b, a) -> appendLine("bind $b " + when (a) { is Action.Spot -> "spot ${a.name}" + if (a.stays) " toggle" else ""; is Action.Key -> "key ${a.name}"; Action.None -> "none" }) }
+        fun binds(m: Map<Button, Action>) = m.toSortedMap().forEach { (b, a) -> appendLine("bind $b " + when (a) { is Action.Spot -> "spot ${a.name}" + if (a.stays) " toggle" else ""; is Action.Key -> "key ${a.name}"; Action.None -> "none"; Action.Click -> "click" }) }
         binds(standard); pads.forEach { appendLine("pad ${it.id} \"${it.name.replace('"', '\'')}\""); binds(it.actions) }
     }
 
@@ -106,7 +108,7 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
                         "stick" -> { require(w.size == 6 || w.size == 7 && w[6] == "solo"); sticks += Stick(w[1].toInt().also { require(it in 1..4) }, Side.valueOf(w[2].uppercase()), w[3].toInt(), w[4].toInt(), w[5].toInt().also { require(it > 0) }, w.size == 7) }
                         "pad" -> { require(w.size >= 2); pads += listOf(w[1], w.drop(2).joinToString(" ")) to mutableMapOf() }
                         "bind" -> (pads.lastOrNull()?.second ?: standard)[Button.valueOf(w[1])] = when (w[2]) {
-                            "none" -> Action.None.also { require(w.size == 3) }; "spot" -> { require(w.size == 4 || w.size == 5 && w[4] == "toggle"); Action.Spot(w[3], w.size == 5) } "key" -> Action.Key(w[3].also { require(it in Action.KEYS) }); else -> throw IllegalArgumentException()
+                            "none" -> Action.None.also { require(w.size == 3) }; "click" -> Action.Click.also { require(w.size == 3) }; "spot" -> { require(w.size == 4 || w.size == 5 && w[4] == "toggle"); Action.Spot(w[3], w.size == 5) } "key" -> Action.Key(w[3].also { require(it in Action.KEYS) }); else -> throw IllegalArgumentException()
                         }
                         in RULES -> rules += line.trim()
                         else -> throw IllegalArgumentException()

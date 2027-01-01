@@ -173,4 +173,5 @@
     <string name="shortcut" translatable="false">Select + Start</string>
     <string name="shortcut_hold">Held for a second: a picture for editing</string>
     <string name="shortcut_off">Nothing special</string>
+    <string name="does_click">Clicks at the pointer; held, it drags</string>
 </resources>
