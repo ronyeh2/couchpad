@@ -1,7 +1,8 @@
 // CouchPad's helper. Runs with the adb shell user's rights, started and controlled by the app.
 //   libcouchpad.so pads      lists the gamepads
 //   libcouchpad.so session   reads a profile from standard input up to a line "end", then maps the gamepads while
-//                            that game is on screen. Ends when its input closes or the game has been left.
+//                            that game is on screen. Ends at any further input, when its input closes, or when the
+//                            game has been left.
 #include "gamepad.h"
 #include "mapper.h"
 #include "virtual.h"
@@ -22,6 +23,7 @@
 
 #define AWAY_MS 20000  // long enough for an ad or a sign-in window
 #define START_MS 60000
+#define GRAB_MS 3000  // a helper that is just ending may still have the gamepads
 
 static long now(void) {
   struct timespec t;
@@ -150,7 +152,7 @@ static int move_pointer(void) {
   static long last;
   float x = 0, y = 0;
   for (int i = 0; i < MAX_PADS; i++) {
-    if (gamepads[i].fd < 0)
+    if (gamepads[i].fd < 0 || !gamepads[i].grabbed)
       continue;
     float lx, ly, rx, ry, hx, hy;
     gamepad_stick(i, &lx, &ly, &rx, &ry, &hx, &hy);
@@ -378,13 +380,12 @@ static void log_read(void) {
 
 // ---------- buttons ----------
 static void button(int pad, int b, int down) {
-  if (!active)
-    return;
   Gamepad *g = &gamepads[pad];
+  if (!active || !g->grabbed)  // until it is taken over, the game gets its buttons
+    return;
   int known = mapper_player(&M, pad);
-  if (b == BTN_HOME) {
-    if (down)
-      tap_key(KEY_HOMEPAGE);
+  if (b >= BTN_PASSED) {
+    virtual_key(forwarded[b - BTN_PASSED].code, down);
     return;
   }
   if (down && b <= IN_SELECT)
@@ -435,11 +436,29 @@ static void button(int pad, int b, int down) {
       sink_key(NULL, a.arg);
   }  // paused: the pause button resumes
 }
+static void take_over(void) {
+  static long since;
+  static int told;
+  int missing = -1;
+  for (int i = 0; i < MAX_PADS; i++)
+    if (gamepads[i].fd >= 0 && !gamepad_grab(i, 1))
+      missing = i;
+  if (missing < 0) {
+    since = told = 0;
+    return;
+  }
+  if (!since)
+    since = now();
+  if (!told && now() - since > GRAB_MS) {
+    told = 1;
+    tell("error another app is using %s", gamepads[missing].name);
+  }
+}
 static void found(int pad) {
   mapper_attach(&M, pad, gamepads[pad].id);
   tell("pad %s %s", gamepads[pad].id, gamepads[pad].name);
-  if (active && !gamepad_grab(pad, 1))
-    tell("error cannot take over %s", gamepads[pad].name);
+  if (active)
+    take_over();
 }
 static void unplugged(int pad) {
   tell("unpad %s", gamepads[pad].id);
@@ -459,31 +478,44 @@ static int read_proc(int pid, const char *file, char *b, size_t n) {
   b[k > 0 ? k : 0] = 0;
   return k > 0;
 }
-static int is_game(int pid) {
-  char b[160];
-  return pid > 0 && read_proc(pid, "cmdline", b, sizeof b) && !strcmp(b, P.app);
+static int on_top(int pid) {
+  char b[128];
+  return pid > 0 && read_proc(pid, "cpuset", b, sizeof b) && strstr(b, "top-app");
 }
-static int find_game(void) {
-  if (is_game(game))
-    return game;
+static int still_open(int pid) {
+  char b[16];
+  return pid > 0 && read_proc(pid, "oom_score_adj", b, sizeof b) && atoi(b) == 0;
+}  // stays 0 while the TV sleeps with the game open
+static int is_game(int pid) {
+  char b[PROCESS_LEN];
+  return pid > 0 && read_proc(pid, "cmdline", b, sizeof b) && profile_runs(&P, b);
+}
+static int left;               // a screen outside the game is up
+static void find_game(void) {  // the process that shows the game, which may be one of several
+  left = 0;
+  if (is_game(game) && on_top(game))
+    return;
   DIR *d = opendir("/proc");
   struct dirent *e;
-  int r = 0;
-  while (d && !r && (e = readdir(d)))
-    if (is_game(atoi(e->d_name)))
-      r = atoi(e->d_name);
+  int top = 0, open = 0, any = 0;
+  while (d && (e = readdir(d))) {
+    char b[PROCESS_LEN];
+    int pid = atoi(e->d_name);
+    if (pid <= 0 || !read_proc(pid, "cmdline", b, sizeof b))
+      continue;
+    if (profile_runs(&P, b)) {
+      any = pid;
+      if (on_top(pid))
+        top = pid;
+      else if (still_open(pid))
+        open = pid;
+    } else if (profile_away(&P, b) && on_top(pid))
+      left = 1;
+  }
   if (d)
     closedir(d);
-  return r;
+  game = top ? top : open ? open : is_game(game) ? game : any;
 }
-static int on_screen(void) {
-  char b[128];
-  return game && read_proc(game, "cpuset", b, sizeof b) && strstr(b, "top-app");
-}
-static int still_open(void) {
-  char b[16];
-  return game && read_proc(game, "oom_score_adj", b, sizeof b) && atoi(b) == 0;
-}  // stays 0 while the TV sleeps with the game open
 
 static void enter(void) {
   if (!virtual_open()) {
@@ -496,11 +528,8 @@ static void enter(void) {
   last_menu = -1;
   memset(jobs, 0, sizeof jobs);
   for (int i = 0; i < MAX_PADS; i++)
-    if (gamepads[i].fd >= 0) {
-      memset(gamepads[i].pressed, 0, sizeof gamepads[i].pressed);
-      if (!gamepad_grab(i, 1))
-        tell("error cannot take over %s", gamepads[i].name);
-    }
+    memset(gamepads[i].pressed, 0, sizeof gamepads[i].pressed);
+  take_over();
   tell("on");
   if (log_of != game) {
     log_of = game;
@@ -518,7 +547,7 @@ static void leave(void) {
   active = 0;
   memset(jobs, 0, sizeof jobs);
   jump_x = -1;
-  virtual_close();
+  virtual_lift();
   tell("off");
 }
 
@@ -566,6 +595,10 @@ int main(int argc, char **argv) {
     return 1;
   mapper_init(&M, &P, (Sink){NULL, sink_finger, sink_key});
   gamepads_scan(found);
+  if (!virtual_open()) {  // before the game opens: a new touchscreen makes some apps start over
+    tell("error cannot create the touchscreen: %s", strerror(errno));
+    return 1;
+  }
   tell("ready");
   long next_check = 0, next_scan = now() + 2000, away = now();
   int seen = 0;
@@ -573,17 +606,21 @@ int main(int argc, char **argv) {
     long t = now();
     if (t >= next_check) {
       next_check = t + 500;
-      game = find_game();
-      int front = on_screen();
+      find_game();
+      int front = on_top(game);
       if (front && active && log_of != game)
         leave();
       if (front && !active)
         enter();
       else if (!front && active)
         leave();
+      if (active)
+        take_over();
+      if (left && seen)
+        virtual_close();
       if (front)
         seen = 1;
-      if (front || still_open())
+      if (front || still_open(game))
         away = t;
       if (t - away > (seen ? AWAY_MS : START_MS)) {
         tell("gone");
@@ -619,11 +656,8 @@ int main(int argc, char **argv) {
       f[n++] = (struct pollfd){gamepads[i].fd, POLLIN, 0};
     if (poll(f, n, (int)wait) <= 0)
       continue;
-    if (f[0].revents) {
-      char b[64];
-      if (read(0, b, sizeof b) <= 0)
-        break;
-    }  // the app closed the connection
+    if (f[0].revents)
+      break;
     if (f[1].revents)
       looked();
     if (f[2].revents)

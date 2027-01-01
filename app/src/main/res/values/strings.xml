@@ -9,6 +9,7 @@
     <string name="ready">Ready</string>
     <string name="no_buttons">No buttons yet</string>
     <string name="not_installed">Not installed</string>
+    <string name="not_mapped">Opens without mapping</string>
     <string name="ready_made">Mapping included</string>
     <string name="nothing_to_add">Every installed app is already in the list.</string>
 
@@ -16,6 +17,12 @@
     <string name="edit_buttons">Edit buttons on a picture</string>
     <string name="button_list">What each button does</string>
     <string name="gamepads">Gamepads</string>
+    <string name="mapping">Gamepad mapping</string>
+    <string name="mapping_is_on">On</string>
+    <string name="mapping_is_off">Off, for apps with their own gamepad support</string>
+    <string name="unmapped">CouchPad opens this app and leaves the gamepads to it.</string>
+    <string name="open_unmapped">Open without mapping</string>
+    <string name="ok">OK</string>
     <string name="remove_game">Remove from CouchPad</string>
     <string name="remove_question">Remove %1$s and its mapping from CouchPad? The game itself stays installed.</string>
     <string name="remove_missing">Remove %1$s and its mapping from CouchPad?</string>
@@ -27,9 +34,13 @@
     <string name="connecting">Starting…</string>
     <string name="approve">Choose Allow in the window on the screen.</string>
     <string name="playing">Gamepads are mapped while the game is open.</string>
-    <string name="failed_off">Network debugging is off. Open Set up to turn it on.</string>
-    <string name="failed_refused">CouchPad isn\'t allowed yet. Open Set up to allow it.</string>
+    <string name="failed_off">Network debugging is off, so the gamepads can\'t be mapped.</string>
+    <string name="failed_refused">CouchPad isn\'t allowed to use network debugging, so the gamepads can\'t be mapped.</string>
     <string name="failed_lost">The connection ended. Press Play to try again.</string>
+    <string name="gone">This app isn\'t installed any more.</string>
+    <string name="failed_open">Android doesn\'t let CouchPad open this app.</string>
+    <string name="problem">CouchPad: %1$s</string>
+    <string name="stopped">CouchPad stopped. The gamepads work as usual again.</string>
     <string name="failed_helper">The helper couldn\'t start: %1$s</string>
 
     <string name="setup_title">Let CouchPad read your gamepads</string>

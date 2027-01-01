@@ -4,6 +4,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 import java.math.BigInteger
 
 class AdbKeyTest {
@@ -19,6 +20,13 @@ class AdbKeyTest {
         val first = AdbKey.load(folder.root)
         assertEquals(first.publicKey, AdbKey.load(folder.root).publicKey)
         assertTrue(first.publicKey.endsWith(" couchpad"))
+    }
+
+    /** Another key would have to be approved on the screen again. */
+    @Test fun keyThatCannotBeReadIsKept() {
+        AdbKey.load(folder.root); val file = folder.root.listFiles()!!.single(); val saved = file.readBytes()
+        assertTrue(file.setReadable(false)); assertThrows(IOException::class.java) { AdbKey.load(folder.root) }
+        assertTrue(file.setReadable(true)); assertArrayEquals(saved, file.readBytes())
     }
 
     @Test fun damagedKeyIsReplaced() {

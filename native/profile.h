@@ -2,9 +2,11 @@
 // A game's profile: where its on-screen buttons are and what each gamepad button does.
 
 #define MAX_PLAYERS 4
-#define MAX_SPOTS 64
-#define MAX_NAMES 32
-#define MAX_PADMAPS 8
+#define MAX_SPOTS 200
+#define MAX_NAMES 64
+#define MAX_PADMAPS 32
+#define MAX_PROCESSES 16
+#define PROCESS_LEN 256
 #define MAX_RULES 32
 #define ID_LEN 96
 
@@ -53,7 +55,11 @@ typedef struct {
   int x, y, r, g, b, px, py;
 } ColorRule;
 typedef struct {
-  char app[128], tag[32];
+  char app[PROCESS_LEN], tag[32];
+  char process[MAX_PROCESSES][PROCESS_LEN];  // the game's processes that aren't named after it
+  int processes;
+  char away[MAX_PROCESSES][PROCESS_LEN];
+  int aways;
   float speed;
   int back;
   int solo_x, solo_y;  // where the screen is blue in a one-player layout; 0 when unused
@@ -73,5 +79,7 @@ typedef struct {
 } Profile;
 
 int profile_parse(Profile *p, const char *text, char *err, int errlen);  // 1 when it is usable
+int profile_runs(const Profile *p, const char *process);                 // is this one of the game's processes
+int profile_away(const Profile *p, const char *process);                 // a screen that means the game has been left
 int profile_input(const char *name);                                     // -1 when unknown
 const char *profile_input_name(int input);

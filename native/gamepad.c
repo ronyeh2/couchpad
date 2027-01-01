@@ -10,6 +10,21 @@
 #include <unistd.h>
 
 Gamepad gamepads[MAX_PADS];
+const struct forwarded forwarded[FORWARDED] = {
+    {"HOME", KEY_HOMEPAGE},
+    {"BUTTON_MODE", KEY_HOMEPAGE},
+    {"VOLUME_UP", KEY_VOLUMEUP},
+    {"VOLUME_DOWN", KEY_VOLUMEDOWN},
+    {"VOLUME_MUTE", KEY_MUTE},
+    {"MEDIA_PLAY_PAUSE", KEY_PLAYPAUSE},
+    {"MEDIA_NEXT", KEY_NEXTSONG},
+    {"MEDIA_PREVIOUS", KEY_PREVIOUSSONG},
+    {"MEDIA_STOP", KEY_STOPCD},
+    {"MEDIA_REWIND", KEY_REWIND},
+    {"MEDIA_FAST_FORWARD", KEY_FASTFORWARD},
+    {"MENU", KEY_MENU},
+    {"POWER", KEY_POWER},
+};
 void gamepads_init(void) {
   for (int i = 0; i < MAX_PADS; i++)
     gamepads[i].fd = -1;
@@ -40,12 +55,11 @@ static void read_layout(Gamepad *g, const struct input_id *id) {
   static const struct {
     const char *name;
     int button;
-  } B[] = {
-      {"BUTTON_A", IN_A},        {"BUTTON_B", IN_B},       {"BUTTON_X", IN_X},         {"BUTTON_Y", IN_Y},
-      {"BUTTON_L1", IN_L1},      {"BUTTON_R1", IN_R1},     {"BUTTON_L2", IN_L2},       {"BUTTON_R2", IN_R2},
-      {"BUTTON_THUMBL", IN_L3},  {"BUTTON_THUMBR", IN_R3}, {"BUTTON_START", IN_START}, {"BUTTON_SELECT", IN_SELECT},
-      {"DPAD_UP", IN_UP},        {"DPAD_DOWN", IN_DOWN},   {"DPAD_LEFT", IN_LEFT},     {"DPAD_RIGHT", IN_RIGHT},
-      {"BUTTON_MODE", BTN_HOME}, {"HOME", BTN_HOME},       {"BACK", BTN_GO_BACK}};
+  } B[] = {{"BUTTON_A", IN_A},       {"BUTTON_B", IN_B},       {"BUTTON_X", IN_X},         {"BUTTON_Y", IN_Y},
+           {"BUTTON_L1", IN_L1},     {"BUTTON_R1", IN_R1},     {"BUTTON_L2", IN_L2},       {"BUTTON_R2", IN_R2},
+           {"BUTTON_THUMBL", IN_L3}, {"BUTTON_THUMBR", IN_R3}, {"BUTTON_START", IN_START}, {"BUTTON_SELECT", IN_SELECT},
+           {"DPAD_UP", IN_UP},       {"DPAD_DOWN", IN_DOWN},   {"DPAD_LEFT", IN_LEFT},     {"DPAD_RIGHT", IN_RIGHT},
+           {"BACK", BTN_GO_BACK}};
   static const struct {
     const char *name;
     int axis;
@@ -64,6 +78,9 @@ static void read_layout(Gamepad *g, const struct input_id *id) {
       for (unsigned i = 0; i < sizeof B / sizeof *B; i++)
         if (s <= KEY_MAX && !strcmp(to, B[i].name))
           g->button[s] = B[i].button;
+      for (int i = 0; i < FORWARDED; i++)
+        if (s <= KEY_MAX && !strcmp(to, forwarded[i].name))
+          g->button[s] = BTN_PASSED + i;
     } else if (sscanf(l, " axis %63s %63s", from, to) == 2) {
       long s = strtol(from, NULL, 0);
       for (unsigned i = 0; i < sizeof A / sizeof *A; i++)

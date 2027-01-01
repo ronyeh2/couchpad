@@ -28,6 +28,20 @@ static int key_code(const char *n) {
   return 0;
 }
 
+static int listed(const char (*names)[PROCESS_LEN], int n, const char *process) {
+  for (int i = 0; i < n; i++)
+    if (!strcmp(names[i], process))
+      return 1;
+  return 0;
+}
+int profile_runs(const Profile *p, const char *process) {
+  size_t n = strlen(p->app);
+  if (!strncmp(process, p->app, n) && (!process[n] || process[n] == ':'))
+    return 1;
+  return listed(p->process, p->processes, process);
+}
+int profile_away(const Profile *p, const char *process) { return listed(p->away, p->aways, process); }
+
 static int name_index(Profile *p, const char *n) {
   for (int i = 0; i < p->names; i++)
     if (!strcmp(p->name[i], n))
@@ -90,6 +104,12 @@ static int line(Profile *p, char *w[], int n, PadMap **pad) {
   const char *c = w[0];
   if (!strcmp(c, "app"))
     return n == 2 && copy(p->app, sizeof p->app, w[1]);
+  if (!strcmp(c, "process"))
+    return n == 2 && p->processes < MAX_PROCESSES && copy(p->process[p->processes++], PROCESS_LEN, w[1]);
+  if (!strcmp(c, "away"))
+    return n == 2 && p->aways < MAX_PROCESSES && copy(p->away[p->aways++], PROCESS_LEN, w[1]);
+  if (!strcmp(c, "mapping"))  // for the app, which then doesn't start the helper
+    return n == 2 && (!strcmp(w[1], "on") || !strcmp(w[1], "off"));
   if (!strcmp(c, "log-tag"))
     return n == 2 && copy(p->tag, sizeof p->tag, w[1]);
   if (!strcmp(c, "pointer-speed")) {

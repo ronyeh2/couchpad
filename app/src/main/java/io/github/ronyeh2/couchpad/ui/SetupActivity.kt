@@ -1,8 +1,11 @@
 package io.github.ronyeh2.couchpad.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -20,6 +23,7 @@ class SetupActivity : Activity() {
     private lateinit var options: View
     private lateinit var done: View
     private var busy = false
+    private var asked = false
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved); val page = page(getString(R.string.setup_title), getString(R.string.setup_why), 640)
@@ -40,6 +44,7 @@ class SetupActivity : Activity() {
     private fun show(text: Int) {
         status.setText(text); val finished = text == R.string.setup_done; val waiting = text == R.string.setup_checking || text == R.string.setup_waiting
         done.visibility = if (finished) View.VISIBLE else View.GONE; again.visibility = if (finished || waiting) View.GONE else View.VISIBLE; options.visibility = if (text == R.string.setup_off) View.VISIBLE else View.GONE
+        if (finished && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !asked) { asked = true; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }   // for messages over a game
         (if (finished) done else if (text == R.string.setup_off) options else again).focusSoon()
     }
 }

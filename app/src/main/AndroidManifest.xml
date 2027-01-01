@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- From Android 13, a message over a game needs it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -12,6 +14,7 @@
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
     </queries>
 
     <application
@@ -22,19 +25,20 @@
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/CouchPad">
-        <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTask">
+        <!-- The helper's touchscreen appears and goes while these are open. -->
+        <activity android:name=".ui.MainActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.AddGameActivity" />
-        <activity android:name=".ui.GameActivity" />
-        <activity android:name=".ui.SetupActivity" />
-        <activity android:name=".ui.EditActivity" android:configChanges="keyboard|keyboardHidden|navigation" />
-        <activity android:name=".ui.ButtonsActivity" />
-        <activity android:name=".ui.PadsActivity" />
+        <activity android:name=".ui.AddGameActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".ui.GameActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".ui.SetupActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".ui.EditActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".ui.ButtonsActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
+        <activity android:name=".ui.PadsActivity" android:configChanges="touchscreen|keyboard|keyboardHidden|navigation" />
         <service android:name=".session.SessionService" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Maps gamepads for the game being played" />
         </service>

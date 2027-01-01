@@ -4,7 +4,12 @@
 // Finds gamepads and reads them the way Android would, using Android's own key layout files.
 
 enum { AX_X, AX_Y, AX_Z, AX_RZ, AX_RX, AX_RY, AX_HAT_X, AX_HAT_Y, AX_LT, AX_RT, AXES };
-enum { BTN_HOME = INPUTS, BTN_GO_BACK, PAD_BUTTONS };  // buttons that exist besides the mappable ones
+#define FORWARDED 13  // keys that always reach Android, such as volume
+extern const struct forwarded {
+  const char *name;
+  int code;
+} forwarded[FORWARDED];
+enum { BTN_GO_BACK = INPUTS, BTN_PASSED, PAD_BUTTONS = BTN_PASSED + FORWARDED };  // besides the mappable ones
 
 typedef struct {
   int fd, grabbed;

@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         if (needsSetup) tile(grid, "setup", getString(R.string.set_up), getString(R.string.set_up_first)) { startActivity(Intent(this, SetupActivity::class.java)) }
         for (id in Games.profiles(this).all()) {
             val app = Games.app(this, id); val profile = Games.profiles(this).get(id)
-            val state = when { app == null -> R.string.not_installed; profile.spots.isEmpty() -> R.string.no_buttons; else -> R.string.ready }
+            val state = when { app == null -> R.string.not_installed; !profile.mapped -> R.string.not_mapped; profile.spots.isEmpty() -> R.string.no_buttons; else -> R.string.ready }
             tile(grid, id, app?.label ?: id, getString(state), app?.picture) { startActivity(Intent(this, GameActivity::class.java).putExtra("app", id)) }
         }
         tile(grid, "add", getString(R.string.add_game), "") { startActivity(Intent(this, AddGameActivity::class.java)) }

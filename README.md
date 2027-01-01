@@ -11,6 +11,7 @@ the game, the gamepads go back to normal. Games are never changed, and every oth
 - **Each game has its own mapping**, and each gamepad can have its own buttons for a game.
 - **Map a game from the couch.** Take a picture of the game, move the marker onto a button, press the gamepad button for it.
 - **Menus too.** Outside play, the sticks move a pointer and A clicks.
+- **Any app.** Apps with their own gamepad support can be opened from CouchPad too, with the mapping off.
 - **No root**, and no computer.
 
 Drive Ahead! comes ready to play. It switches between its menus and play by itself.
@@ -44,7 +45,14 @@ allow the ones you know. CouchPad connects to the TV it runs on and to nothing e
 | L1 R1, L2 R2 | your mapping | scroll sideways, scroll up and down |
 | Both sticks pressed in | switch to the pointer | switch to your mapping |
 | Select + Start | take a picture for editing | take a picture for editing |
-| Home | go home | go home |
+| Home, volume, media keys | as usual | as usual |
+
+## When mapping isn't possible
+
+Mapping needs network debugging. When it is off or not allowed, CouchPad says so and offers to open the game without mapping.
+
+**Gamepad mapping** on a game's page turns the mapping off for that game, and the game gets the gamepads itself. Apps that tell
+Android they support gamepads start with it off.
 
 ## Limits
 

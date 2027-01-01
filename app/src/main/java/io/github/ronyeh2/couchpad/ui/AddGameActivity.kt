@@ -15,7 +15,7 @@ class AddGameActivity : Activity() {
             val games = Games.profiles(this); val apps = Games.installed(this).filter { it.id !in games.all() }.sortedByDescending { Games.hasPreset(this, it.id) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread; if (apps.isEmpty()) page.addView(label(getString(R.string.nothing_to_add)))
-                for (app in apps) page.addView(row(app.label, if (Games.hasPreset(this, app.id)) getString(R.string.ready_made) else null) { games.save(games.get(app.id)); startActivity(Intent(this, GameActivity::class.java).putExtra("app", app.id)); finish() })
+                for (app in apps) page.addView(row(app.label, if (Games.hasPreset(this, app.id)) getString(R.string.ready_made) else null) { Games.add(this, app.id); startActivity(Intent(this, GameActivity::class.java).putExtra("app", app.id)); finish() })
                 page.getChildAt(0)?.focusSoon()
             }
         }

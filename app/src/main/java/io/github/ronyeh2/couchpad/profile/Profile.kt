@@ -22,8 +22,8 @@ sealed interface Action {
 data class Spot(val player: Int, val name: String, val x: Int, val y: Int, val solo: Boolean = false)
 data class PadMapping(val id: String, val name: String, val actions: Map<Button, Action>)
 
-/** One game's mapping. [rules] are instructions that only the helper reads; they are kept as they are. */
-data class Profile(val app: String, val rules: List<String>, val spots: List<Spot>, val standard: Map<Button, Action>, val pads: List<PadMapping>) {
+/** One game's mapping. Without [mapped], the game gets the gamepads itself. [rules] are instructions that only the helper reads; they are kept as they are. */
+data class Profile(val app: String, val rules: List<String>, val spots: List<Spot>, val standard: Map<Button, Action>, val pads: List<PadMapping>, val mapped: Boolean = true) {
     /** The gamepad buttons that press an on-screen button. */
     fun buttonsFor(spot: String, padId: String? = null) = Button.entries.filter { action(it, padId) == Action.Spot(spot) }
     val hasSolo get() = rules.any { it.startsWith("solo-when-blue") }
@@ -35,7 +35,7 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
         fun Map<Button, Action>.with() = if (action == null) this - button else this + (button to action)
         if (padId == null) return copy(standard = standard.with())
         val old = pads.find { it.id == padId } ?: PadMapping(padId, padName, emptyMap()); val new = old.copy(actions = old.actions.with())
-        return copy(pads = pads.filter { it.id != padId } + listOf(new).filter { it.actions.isNotEmpty() })
+        return copy(pads = (pads.filter { it.id != padId } + listOf(new).filter { it.actions.isNotEmpty() }).takeLast(MAX_PADS))
     }
 
     /** Puts a button on the screen. A direction is put on both the D-pad and the stick, unless the other one already does something else. */
@@ -60,24 +60,34 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
     }
 
     fun text(): String = buildString {
-        appendLine("app $app"); rules.forEach { appendLine(it) }
+        appendLine("app $app"); if (!mapped) appendLine("mapping off"); rules.forEach { appendLine(it) }
         spots.forEach { appendLine("spot ${it.player} ${it.name} ${it.x} ${it.y}${if (it.solo) " solo" else ""}") }
         fun binds(m: Map<Button, Action>) = m.toSortedMap().forEach { (b, a) -> appendLine("bind $b " + when (a) { is Action.Spot -> "spot ${a.name}"; is Action.Key -> "key ${a.name}"; Action.None -> "none" }) }
         binds(standard); pads.forEach { appendLine("pad ${it.id} \"${it.name.replace('"', '\'')}\""); binds(it.actions) }
     }
 
+    /** What the helper reads: the profile, the names of the game's processes, and those of the screens that mean the game has been left. */
+    fun forHelper(processes: List<String>, away: List<String>) = buildString {
+        append(text()); processes.distinct().filter { it != app && !it.startsWith("$app:") }.take(MAX_PROCESSES).forEach { appendLine("process $it") }
+        away.distinct().take(MAX_PROCESSES).forEach { appendLine("away $it") }; appendLine("end")
+    }
+
     companion object {
+        /** As in the helper's profile.h. */
+        const val MAX_PADS = 32
+        const val MAX_PROCESSES = 16
         fun empty(app: String) = Profile(app, emptyList(), emptyList(), emptyMap(), emptyList())
         private val RULES = setOf("log-tag", "pointer-speed", "back", "solo-when-blue", "play-when", "menu-when", "look-when", "menu-when-color", "play-when-color")
 
         /** Throws IllegalArgumentException when the text isn't a profile. */
         fun parse(text: String): Profile {
-            var app = ""; val rules = mutableListOf<String>(); val spots = mutableListOf<Spot>(); val standard = mutableMapOf<Button, Action>(); val pads = mutableListOf<Pair<List<String>, MutableMap<Button, Action>>>()
+            var app = ""; var mapped = true; val rules = mutableListOf<String>(); val spots = mutableListOf<Spot>(); val standard = mutableMapOf<Button, Action>(); val pads = mutableListOf<Pair<List<String>, MutableMap<Button, Action>>>()
             text.lines().forEachIndexed { i, line ->
                 runCatching {
                     val w = words(line); if (w.isEmpty()) return@forEachIndexed
                     when (w[0]) {
                         "app" -> { require(w.size == 2 && w[1].all { it.isLetterOrDigit() || it in "._" }); app = w[1] }
+                        "mapping" -> { require(w.size == 2 && w[1] in listOf("on", "off")); mapped = w[1] == "on" }
                         "spot" -> { require(w.size == 5 || w.size == 6 && w[5] == "solo"); spots += Spot(w[1].toInt().also { require(it in 1..4) }, w[2], w[3].toInt(), w[4].toInt(), w.size == 6) }
                         "pad" -> { require(w.size >= 2); pads += listOf(w[1], w.drop(2).joinToString(" ")) to mutableMapOf() }
                         "bind" -> (pads.lastOrNull()?.second ?: standard)[Button.valueOf(w[1])] = when (w[2]) {
@@ -89,7 +99,7 @@ data class Profile(val app: String, val rules: List<String>, val spots: List<Spo
                 }.onFailure { throw IllegalArgumentException("line ${i + 1} not understood: $line", it) }
             }
             require(app.isNotEmpty()) { "no app line" }
-            return Profile(app, rules, spots, standard, pads.map { PadMapping(it.first[0], it.first[1], it.second) })
+            return Profile(app, rules, spots, standard, pads.map { PadMapping(it.first[0], it.first[1], it.second) }, mapped)
         }
         private val WORD = Regex("\\s*(?:\"([^\"]*)\"|([^\\s\"#]\\S*)|(#.*))")
         private fun words(line: String): List<String> {

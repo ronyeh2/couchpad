@@ -60,6 +60,7 @@ class AdbConnection private constructor(private val socket: Socket, private val 
         @Volatile internal var remote = 0
         @Volatile private var finished = false
         internal val opened = CountDownLatch(1)
+        private val ended = CountDownLatch(1)
         internal val mayWrite = Semaphore(0)
         internal val received = LinkedBlockingQueue<ByteArray>()
 
@@ -84,7 +85,9 @@ class AdbConnection private constructor(private val socket: Socket, private val 
             }
         }
 
-        internal fun finish() { if (finished) return; finished = true; streams.remove(id); opened.countDown(); received.add(END); mayWrite.release() }
+        internal fun finish() { if (finished) return; finished = true; streams.remove(id); opened.countDown(); received.add(END); mayWrite.release(); ended.countDown() }
+        /** Sends [last] and waits for the service to end by itself. One that is only closed lives on for about a second. */
+        fun endWith(last: String, waitMs: Long) { thread { runCatching { output.write(last.toByteArray()) } }; if (!ended.await(waitMs, TimeUnit.MILLISECONDS)) close() }
         override fun close() { if (!finished) { runCatching { send(AdbMessage.CLSE, id, remote) }; finish() } }
     }
 
@@ -92,6 +95,7 @@ class AdbConnection private constructor(private val socket: Socket, private val 
         private val END = ByteArray(0)
         private const val OPEN_SECONDS = 10L
         private const val REPLY_MS = 3000
+        private const val TOKEN_SIZE = 20
 
         /** Logs in. [onApproval] is called when the person has to approve this app on the screen, for which they get [timeoutMs]. With 0 nobody is asked. Closing what [onStart] receives gives up. */
         fun connect(host: String, port: Int, key: AdbKey, timeoutMs: Int, onStart: (Closeable) -> Unit = {}, onApproval: () -> Unit): AdbConnection {
@@ -103,7 +107,7 @@ class AdbConnection private constructor(private val socket: Socket, private val 
                 while (true) {
                     val m = AdbMessage.read(input)
                     if (m.command == AdbMessage.CNXN) { socket.soTimeout = 0; return AdbConnection(socket, m.arg1.coerceIn(1, 1 shl 18)) }
-                    if (m.command != AdbMessage.AUTH || m.arg0 != 1) throw IOException("unexpected reply")
+                    if (m.command != AdbMessage.AUTH || m.arg0 != 1 || m.data.size != TOKEN_SIZE) throw IOException("unexpected reply")
                     when (tries++) {
                         0 -> AdbMessage(AdbMessage.AUTH, 2, 0, key.sign(m.data)).write(out)
                         1 -> { if (timeoutMs == 0) throw AdbException(AdbException.Reason.REFUSED); onApproval(); socket.soTimeout = timeoutMs; AdbMessage(AdbMessage.AUTH, 3, 0, (key.publicKey + "\u0000").toByteArray()).write(out) }

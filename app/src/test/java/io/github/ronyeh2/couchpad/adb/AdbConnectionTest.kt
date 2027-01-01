@@ -42,6 +42,13 @@ class AdbConnectionTest {
         val a = c.open("echo"); val b = c.open("echo"); b.output.write("b".toByteArray()); a.output.write("a".toByteArray())
         assertEquals('a'.code, a.input.read()); assertEquals('b'.code, b.input.read())
     } } }
+    @Test(timeout = 5000) fun endingWaitsForTheService() { FakeDevice(key).use { d -> connect(d).use { c ->
+        val s = c.open("ends"); val t = System.nanoTime(); s.endWith("stop\n", 3000); val ms = (System.nanoTime() - t) / 1_000_000
+        assertEquals("stop\n", d.received); assertTrue("$ms ms", ms in 250..2000); assertEquals(-1, s.input.read())
+    } } }
+    @Test(timeout = 5000) fun endingGivesUpOnAServiceThatStays() { FakeDevice(key).use { d -> connect(d).use { c -> val s = c.open("never"); s.endWith("stop\n", 300); assertEquals(-1, s.input.read()); assertTrue(c.isOpen) } } }
+    /** Anything else listening on that port could otherwise have any text signed. */
+    @Test fun onlyALoginTokenIsSigned() { FakeDevice(key, tokenSize = 32).use { d -> assertEquals(AdbException.Reason.LOST, reason { connect(d) }); assertFalse(d.signed) } }
     @Test fun unknownServiceIsReported() { FakeDevice(key).use { d -> connect(d).use { c -> assertEquals(AdbException.Reason.LOST, reason { c.open("what") }) } } }
     @Test(timeout = 5000) fun droppedConnectionEndsReaders() { FakeDevice(key).use { d -> connect(d).use { c -> assertEquals(-1, c.open("drop").input.read()); assertFalse(c.isOpen) } } }
 }

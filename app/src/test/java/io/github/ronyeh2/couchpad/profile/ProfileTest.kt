@@ -55,8 +55,26 @@ class ProfileTest {
         val p = Profile.parse(preset).place(2, Y, 10, 20).bind(A, Action.Key("ENTER"), "045e:028e:aa:bb", "Pad \"one\" # 1").bind(X, Action.None, "045e:028e:aa:bb").place(1, STICK_UP, 3, 4)
         File("build/profiles").apply { mkdirs() }.resolve("written.conf").writeText(p.text()); assertEquals("Pad 'one' # 1", Profile.parse(p.text()).pads.single().name)
     }
+    @Test fun mappingCanBeOff() {
+        assertTrue(Profile.parse(preset).mapped); val off = Profile.parse(preset).copy(mapped = false); assertFalse(Profile.parse(off.text()).mapped); assertEquals(off, Profile.parse(off.text()))
+        assertFalse(Profile.parse("app a.b\n").text().contains("mapping"))
+    }
+    @Test fun theHelperLearnsWhichProcessesBelongToTheGame() {
+        val t = Profile.empty("a.b").forHelper(listOf("a.b", "a.b:game", "other.name", "other.name"), listOf("com.home", "my.app"))
+        assertEquals("app a.b\nprocess other.name\naway com.home\naway my.app\nend\n", t)
+    }
+    /** More would be refused by the helper. */
+    @Test fun aVeryFullProfileStillFitsTheHelper() {
+        var p = Profile.empty("a.b"); for (player in 1..4) for ((i, b) in Button.entries.withIndex()) p = p.place(player, b, i, player); for (b in Button.entries) p = p.place(1, b, 9, 9, solo = true)
+        for (n in 1..Profile.MAX_PADS) p = p.bind(A, Action.None, "045e:028e:$n", "Pad $n")
+        File("build/profiles").apply { mkdirs() }.resolve("full.conf").writeText(p.text() + (1..Profile.MAX_PROCESSES).joinToString("") { "process p$it\n" }); assertEquals(p, Profile.parse(p.text()))
+    }
+    @Test fun theOldestGamepadMakesRoom() {
+        var p = Profile.empty("a.b"); for (n in 1..Profile.MAX_PADS + 1) p = p.bind(A, Action.None, "pad$n", "Pad $n")
+        assertEquals(Profile.MAX_PADS, p.pads.size); assertEquals("pad2", p.pads.first().id); assertEquals("pad${Profile.MAX_PADS + 1}", p.pads.last().id)
+    }
     @Test fun badTextIsRefused() {
-        for (t in listOf("", "spot 1 a 1 1", "app x\njump", "app x\nspot 1 a 1", "app x\nbind Q none", "app x\nbind A key Q", "app x\nmenu-when \"open")) assertThrows(t, IllegalArgumentException::class.java) { Profile.parse(t) }
+        for (t in listOf("", "spot 1 a 1 1", "app x\njump", "app x\nspot 1 a 1", "app x\nbind Q none", "app x\nbind A key Q", "app x\nmapping maybe", "app x\nmenu-when \"open")) assertThrows(t, IllegalArgumentException::class.java) { Profile.parse(t) }
     }
 
     private fun store() = Profiles(folder.root) { if (it == game) preset else null }

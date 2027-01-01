@@ -6,6 +6,7 @@ the app are in `app/src/main/assets/presets/`, named after the game's package. T
 Positions are on a 1920 x 1080 screen, whatever the real size is. `#` starts a comment.
 
     app <package>                      log-tag <tag>            pointer-speed <n>     back <KEY>
+    mapping off                        CouchPad opens the game and leaves the gamepads to it
     spot <player> <name> <x> <y> [solo]
     bind <INPUT> spot <name> | key <KEY> | none
     pad <id> <name...>                 following bind lines apply to this gamepad only
@@ -24,6 +25,9 @@ Positions are on a 1920 x 1080 screen, whatever the real size is. `#` starts a c
 - `left` and `right` are a pair, and so are `up` and `down`: the latest press wins.
 - `bind` lines after a `pad` line are for that gamepad only. Everything else stays as in the standard mapping.
 - `back` is the key B sends in menus. It is BACK unless you change it.
+
+A profile holds up to 200 spots and 32 gamepads. When CouchPad starts the helper, it adds `process` lines, for the game's processes
+that aren't named after it, and `away` lines, for the screens that mean the game has been left.
 
 ## Telling menus from play
 

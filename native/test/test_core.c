@@ -192,6 +192,34 @@ static void never_too_many_fingers(void) {
     mapper_input(&M, 0, i, 1);
   CHECK(count() == 4);
 }
+static void knows_the_games_processes(void) {
+  start("app a.b\nprocess other.name\naway com.home\naway my.app\n");
+  CHECK(profile_runs(&P, "a.b"));
+  CHECK(profile_runs(&P, "a.b:game"));
+  CHECK(profile_runs(&P, "other.name"));
+  CHECK(!profile_runs(&P, "a.bc"));
+  CHECK(!profile_runs(&P, "com.home"));
+  CHECK(!profile_runs(&P, ""));
+}
+static void knows_the_screens_outside_games(void) {
+  start("app a.b\naway com.home\naway my.app\n");
+  CHECK(profile_away(&P, "com.home"));
+  CHECK(profile_away(&P, "my.app"));
+  CHECK(!profile_away(&P, "a.b"));
+  CHECK(!profile_away(&P, ""));
+}
+static void accepts_a_game_without_mapping(void) {
+  start("app a.b\nmapping off\n");
+  CHECK(!profile_parse(&P, "app a.b\nmapping maybe\n", err, sizeof err));
+}
+static void accepts_long_package_names(void) {
+  char t[400], name[224];
+  memset(name, 'a', 223);
+  name[223] = 0;
+  snprintf(t, sizeof t, "app %s\n", name);
+  start(t);
+  CHECK(profile_runs(&P, name));
+}
 static void missing_spots_are_ignored(void) {
   start("app x\nbind A spot ghost\nbind LEFT spot left\nspot 1 left 1 1\n");
   mapper_input(&M, 0, IN_A, 1);
@@ -212,6 +240,10 @@ int main(int c, char **v) {
   solo_layout();
   never_too_many_fingers();
   missing_spots_are_ignored();
+  knows_the_games_processes();
+  knows_the_screens_outside_games();
+  accepts_a_game_without_mapping();
+  accepts_long_package_names();
   for (int i = 1; i < c; i++) {  // the presets that ship with the app
     static char b[20000];
     FILE *f = fopen(v[i], "r");

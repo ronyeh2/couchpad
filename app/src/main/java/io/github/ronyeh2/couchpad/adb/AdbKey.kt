@@ -2,6 +2,8 @@ package io.github.ronyeh2.couchpad.adb
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.math.BigInteger
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -26,8 +28,13 @@ class AdbKey private constructor(private val key: RSAPrivateCrtKey) {
 
         fun load(dir: File): AdbKey {
             val file = File(dir, "adbkey")
-            val saved = runCatching { KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(file.readBytes())) as RSAPrivateCrtKey }.getOrNull()
-            return AdbKey(saved ?: (KeyPairGenerator.getInstance("RSA").apply { initialize(BYTES * 8) }.generateKeyPair().private as RSAPrivateCrtKey).also { file.writeBytes(it.encoded) })
+            val bytes = if (file.exists()) file.readBytes() else null   // one that can't be read now may be readable later, so it isn't replaced
+            val saved = bytes?.let { runCatching { KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(it)) as RSAPrivateCrtKey }.getOrNull() }
+            return AdbKey(saved ?: (KeyPairGenerator.getInstance("RSA").apply { initialize(BYTES * 8) }.generateKeyPair().private as RSAPrivateCrtKey).also { store(file, it.encoded) })
+        }
+
+        private fun store(file: File, bytes: ByteArray) {
+            val new = File(file.path + ".new"); FileOutputStream(new).use { it.write(bytes); it.fd.sync() }; if (!new.renameTo(file)) throw IOException("cannot save the key")
         }
 
         /** Android's own public key layout: word count, -1/n mod 2^32, n, 2^4096 mod n, exponent, all little endian. */

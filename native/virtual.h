@@ -5,8 +5,9 @@
 #define FINGER_TAP 8
 #define FINGER_SCROLL 9
 
-int virtual_open(void);  // 1 when all three exist
+int virtual_open(void);  // 1 when all three exist, which they may already
 void virtual_close(void);
+void virtual_lift(void);  // lets go of everything
 void virtual_finger(int finger, int down, int x, int y);
 int virtual_finger_down(int finger);
 void virtual_key(int code, int down);
